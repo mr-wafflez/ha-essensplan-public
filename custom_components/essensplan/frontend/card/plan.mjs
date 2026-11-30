@@ -197,9 +197,14 @@ export const planMethods = {
     const onVisible = () => { if (dialog.open) wake(); };
     const draw = () => {
       const factor = this._portions / Number(r.servings);
+      const line = (i, idx) => {
+        if (i.quantity == null) return `<span>${esc(i.name)}</span>`;
+        const own = overrides.has(idx);
+        return `<span><button type="button" class="amt${own?' own':''}" data-amt="${idx}" aria-label="Menge von ${esc(i.name)} ändern: ${pretty(qty(i, idx, factor))} ${esc(i.unit)}">${pretty(qty(i, idx, factor))} ${esc(i.unit)}</button> ${esc(i.name)}${own?' <small class="adj">angepasst</small>':''}</span>`;
+      };
       const list = (items, tick) => `<ul class="cook-list">${items.map(i => {
         const idx = r.ingredients.indexOf(i);
-        return tick ? `<li><label><input type="checkbox" data-tick="${idx}"${checked.has(idx)?' checked':''}><span>${this.amountHTML(i, factor)}</span></label></li>` : `<li>${this.amountHTML(i, factor)}</li>`;
+        return tick ? `<li><label><input type="checkbox" data-tick="${idx}"${checked.has(idx)?' checked':''}>${line(i, idx)}</label></li>` : `<li>${line(i, idx)}</li>`;
       }).join('')}</ul>`;
       let body;
       if (page === 0) {
@@ -219,11 +224,51 @@ export const planMethods = {
         ${last ? `<button type="button" class="primary" data-cook-finish>${done?'Fertig · als gekocht markieren':'Fertig'}</button>` : `<button type="button" class="primary" data-cook-step="1">${page?'Nächster Schritt':'Los geht’s'} →</button>`}</footer>`;
       dialog.querySelectorAll('[data-portion]').forEach(b => b.onclick = () => { this.setPortions(b.dataset.portion, base); draw(); });
       dialog.querySelectorAll('[data-tick]').forEach(b => b.onchange = () => { const n = Number(b.dataset.tick); b.checked ? checked.add(n) : checked.delete(n); });
+      dialog.querySelectorAll('[data-amt]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); editAmount(Number(b.dataset.amt), b); });
       dialog.querySelectorAll('[data-cook-step]').forEach(b => b.onclick = () => go(Number(b.dataset.cookStep)));
       dialog.querySelector('[data-cook-close]').onclick = () => dialog.close();
       const finish = dialog.querySelector('[data-cook-finish]');
       if (finish) finish.onclick = () => { dialog.close(); if (done) this.change('mark_cooked', {date:stamp, slot, cooked:true}); };
       dialog.querySelector('.cook-body').scrollTop = 0;
+    };
+    const overrides = new Map();
+    const qty = (i, idx, factor) => overrides.has(idx) ? overrides.get(idx) : Number((Number(i.quantity) * factor).toFixed(3));
+    const editAmount = (idx, trigger) => {
+      const i = r.ingredients[idx];
+      const factor = this._portions / Number(r.servings);
+      const now = qty(i, idx, factor);
+      const box = document.createElement('dialog');
+      box.className = 'amount-edit';
+      box.innerHTML = `<form method="dialog"><h3>Wie viel ${esc(i.name)} hast du?</h3>
+        <label for="amount-input">Vorhandene Menge${i.unit?` in ${esc(i.unit)}`:''}</label>
+        <input id="amount-input" inputmode="decimal" autocomplete="off" value="${esc(pretty(now))}">
+        <p class="hint">Laut Rezept gerade ${esc(pretty(now))} ${esc(i.unit)}. Gilt nur für diesen Kochmodus.</p>
+        <div class="amount-error" role="alert"></div>
+        <div class="amount-actions"><button type="button" class="primary" data-scale>Rest anpassen</button><button type="button" data-only>Nur diese Zutat</button></div>
+        <div class="amount-actions">${overrides.has(idx)?'<button type="button" data-undo>Zurücksetzen</button>':''}<button type="button" data-cancel>Abbrechen</button></div></form>`;
+      const input = box.querySelector('input');
+      const read = () => {
+        const v = Number(String(input.value).trim().replace(/\s/g, '').replace(',', '.'));
+        if (!Number.isFinite(v) || v <= 0 || v > 1000000) { box.querySelector('.amount-error').textContent = 'Bitte eine Menge größer als 0 eingeben.'; input.focus(); return null; }
+        return Number(v.toFixed(3));
+      };
+      const done = () => { box.close(); draw(); dialog.querySelector(`[data-amt="${idx}"]`)?.focus(); };
+      box.querySelector('[data-scale]').onclick = () => {
+        const v = read(); if (v == null) return;
+        // Scale everything by the share that is available; other own amounts stay as entered.
+        overrides.delete(idx);
+        const base = Number(i.quantity) * factor;
+        this._portions = Math.min(100, Math.max(0.1, Number((this._portions * v / base).toFixed(3))));
+        done();
+      };
+      box.querySelector('[data-only]').onclick = () => { const v = read(); if (v == null) return; overrides.set(idx, v); done(); };
+      box.querySelector('[data-undo]')?.addEventListener('click', () => { overrides.delete(idx); done(); });
+      box.querySelector('[data-cancel]').onclick = () => box.close();
+      box.querySelector('form').onsubmit = e => { e.preventDefault(); box.querySelector('[data-scale]').click(); };
+      box.addEventListener('close', () => { box.remove(); if (trigger.isConnected) trigger.focus(); });
+      dialog.append(box);
+      box.showModal();
+      input.select();
     };
     const go = d => { const next = Math.min(pages - 1, Math.max(0, page + d)); if (next !== page) { page = next; draw(); } };
     let sx = null, sy = 0;
@@ -231,9 +276,9 @@ export const planMethods = {
     dialog.addEventListener('pointerup', e => {
       if (sx == null) return;
       const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
-      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5 && !e.target.closest('input,button,summary')) go(dx < 0 ? 1 : -1);
+      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5 && !e.target.closest('input,button,summary,dialog.amount-edit')) go(dx < 0 ? 1 : -1);
     });
-    dialog.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
+    dialog.addEventListener('keydown', e => { if (e.target.closest('dialog.amount-edit')) return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
     dialog.addEventListener('close', () => {
       document.removeEventListener('visibilitychange', onVisible);
       lock?.release?.().catch(() => {}); lock = null;
