@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.19.0
+## 0.19.1
 
 - **Kochmodus:** In den Rezeptdetails öffnet **👩‍🍳 Kochmodus** eine bildschirmfüllende Ansicht. Zuerst die Zutaten zum Abhaken, dann ein Zubereitungsschritt pro Bildschirm in großer Schrift mit den Zutaten, die im Schritt vorkommen. Weiter per Knopf, Wischen oder Pfeiltaste; **Fertig** markiert ein geplantes Gericht als gekocht. Der Bildschirm bleibt beim Kochen an (Screen Wake Lock).
 - **Portionen anpassen:** In Rezeptdetails und Kochmodus rechnen **−**/**+** die Zutatenmengen für die gewünschten Portionen um, ohne Plan oder Einkaufsliste zu ändern.
