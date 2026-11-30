@@ -29,7 +29,7 @@ function makeCard(config={mode:'today'}) {
 
 test('recipe content is escaped and ingredients scale to planned portions',()=>{
  const {card,root,tile}=makeCard();assert(root.innerHTML.includes('Curry &lt;b&gt; &amp; &quot;'));
- tile.onclick();assert(root.innerHTML.includes('250 g Hähnchen'));assert(!root.innerHTML.includes('<script>'));
+ tile.onclick();assert(root.innerHTML.includes('<b>250 g</b> Hähnchen'));assert(!root.innerHTML.includes('<script>'));
 });
 test('empty day opens recipe picker, or recipes when none exist',()=>{
  const {card,root}=makeCard();card.data.plan={};card.render();

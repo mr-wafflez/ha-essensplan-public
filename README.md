@@ -9,6 +9,7 @@ Eine lokale Custom Integration mit eigener Dashboard-Karte. Kein zusätzlicher S
 - Tageskachel: Alle Gerichte des Tages sehen; Tippen/Klicken öffnet das jeweilige Rezept, 600 ms gedrückt halten öffnet den Wochenplan.
 - Eine einzige Navigation oben in der Karte (Heute, Woche, Rezepte, Einkauf); Rezeptansichten haben einen Zurück-Button und führen zur Ausgangsansicht zurück.
 - Separate Dashboard-Unterseite für Zutaten und Zubereitung; alternativ innerhalb derselben Karte navigieren.
+- Kochmodus in den Rezeptdetails: Zutaten bereitlegen und abhaken, dann ein Zubereitungsschritt pro Bildschirm in großer Schrift mit den passenden Zutatenmengen. Portionen lassen sich in Details und Kochmodus anpassen, ohne den Plan zu ändern; der Bildschirm bleibt beim Kochen an.
 - Zutaten automatisch zur eigenen nativen HA-To-do-Liste aggregieren und abhaken.
 - Tagesgericht als Sensor für andere Karten oder Automationen.
 - Lokale Speicherung in Home Assistant, einschließlich Häkchen und Plan; Aktualisierung um lokale Mitternacht.
@@ -219,6 +220,21 @@ Ab 0.5.0 wird ein bisheriges Tagesgericht automatisch als „Gericht 1“ übern
 Rezepte mit offenen Mengen benötigen mindestens Version 0.6.4. Für ein Downgrade auf eine ältere Version einen dazu passenden Datenstand aus einer Sicherung verwenden.
 
 Bei YAML-definierten Ressourcen kannst du den bisherigen `essensplan-card.js`-Eintrag aus der Ressourcenliste entfernen: Das Modul lädt nun über die Integration. Die YAML-Datei wird von der Integration nicht bearbeitet.
+
+## Kochmodus
+
+In den Rezeptdetails stellst du mit **−** und **+** die Portionen ein, für die du gerade kochst. Die Zutatenmengen rechnen sich sofort um. Der Plan und die Einkaufsliste bleiben dabei unverändert; **Zurück auf …** stellt die geplante Menge wieder her.
+
+**👩‍🍳 Kochmodus** öffnet eine bildschirmfüllende Ansicht:
+
+1. **Zutaten bereitlegen:** alle Zutaten mit umgerechneten Mengen zum Abhaken.
+2. **Ein Schritt pro Bildschirm** in großer Schrift. Darunter stehen die Zutaten, die im Schritt vorkommen, und aufklappbar alle Zutaten.
+3. Weiter mit **Nächster Schritt**, Wischen nach links oder der Pfeiltaste. Die Portionen lassen sich auch hier ändern.
+4. **Fertig** schließt den Kochmodus; bei einem geplanten, noch nicht gekochten Gericht markiert es das Gericht dabei als gekocht.
+
+Solange der Kochmodus offen ist, hält die Karte den Bildschirm wach, sofern der Browser das unterstützt (Screen Wake Lock, nur über HTTPS oder localhost). Welche Zutaten zu einem Schritt gehören, erkennt Essensplan am Namen im Schritttext. Zeit- und Mengenangaben im Text werden nicht umgerechnet.
+
+Um von einer anderen Dashboard-Karte direkt das heutige Rezept zu öffnen, navigiere auf die Rezept-Unterseite, z. B. `/essensplan-plan/rezept?meal_date=2026-11-30&from=today`. Ohne `meal_date` zeigt sie das heutige Gericht, mit `meal_slot=1` das zweite Gericht des Tages.
 
 ## Mehrere Gerichte pro Tag
 

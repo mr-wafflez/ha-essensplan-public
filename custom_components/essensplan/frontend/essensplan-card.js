@@ -1,10 +1,10 @@
-/* Essensplan 0.18.0 – bundled with the integration; no CDN or build step. */
-import {esc, offsetDay, monday} from './card/util.mjs?v=0.18.0';
-import {CARD_STYLES} from './card/styles.mjs?v=0.18.0';
-import {planMethods} from './card/plan.mjs?v=0.18.0';
-import {recipesMethods} from './card/recipes.mjs?v=0.18.0';
-import {nutritionMethods} from './card/nutrition.mjs?v=0.18.0';
-import {shoppingMethods} from './card/shopping.mjs?v=0.18.0';
+/* Essensplan 0.19.0 – bundled with the integration; no CDN or build step. */
+import {esc, offsetDay, monday} from './card/util.mjs?v=0.19.0';
+import {CARD_STYLES} from './card/styles.mjs?v=0.19.0';
+import {planMethods} from './card/plan.mjs?v=0.19.0';
+import {recipesMethods} from './card/recipes.mjs?v=0.19.0';
+import {nutritionMethods} from './card/nutrition.mjs?v=0.19.0';
+import {shoppingMethods} from './card/shopping.mjs?v=0.19.0';
 
 class EssensplanCard extends HTMLElement {
   constructor() {
@@ -216,6 +216,11 @@ class EssensplanCard extends HTMLElement {
     root.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>{this._recipeId=null;this.navigate(el.dataset.mode);});
     root.querySelectorAll('[data-shift]').forEach(el=>el.onclick=()=>{this.week=offsetDay(this.week,Number(el.dataset.shift));this.render();});
     root.querySelectorAll('[data-detail]').forEach(el=>el.onclick=()=>{this._recipeId=null;this.navigate('detail',el.dataset.detail,Number(el.dataset.slot || 0));});
+    root.querySelectorAll('[data-portion]').forEach(el=>el.onclick=()=>{
+      const action=el.dataset.portion;this.setPortions(action,this.detailContext().base);this.render();
+      (this.shadowRoot.querySelector(`[data-portion="${action}"]:not([disabled])`)||this.shadowRoot.querySelector('[data-cook]'))?.focus();
+    });
+    root.querySelectorAll('[data-cook]').forEach(el=>el.onclick=()=>this.openCookMode(el));
     this.bindRecipeImages(root);
     root.querySelectorAll('[data-recipe]').forEach(el=>el.onclick=()=>this.openRecipeDialog(el.dataset.recipe,el));
     root.querySelectorAll('[data-amounts]').forEach(el=>el.onclick=()=>this.openAmounts(el.dataset.amounts,el));

@@ -1,6 +1,6 @@
 DOMAIN = 'essensplan'
 PLATFORMS = ['sensor', 'todo']
-VERSION = '0.18.0'
+VERSION = '0.19.0'
 CONF_NUTRITION_ENABLED = 'nutrition_enabled'
 CONF_MEALS_PER_DAY = 'meals_per_day'
 DEFAULT_MEALS_PER_DAY = 1
