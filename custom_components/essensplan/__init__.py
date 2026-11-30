@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (CONF_MEALS_PER_DAY, CONF_NUTRITION_ENABLED, CONF_OFF_PASSWORD, CONF_OFF_STAGING, CONF_OFF_USER,
                     DEFAULT_MEALS_PER_DAY, DOMAIN, PLATFORMS)
-from .model import initial_state, mutate, normalize_state, shopping
+from .model import CATEGORIES, auto_tags, initial_state, mutate, normalize_state, shopping
 from .frontend import async_register_frontend, async_setup_frontend_entry, async_unload_frontend_entry
 from .sync import ShoppingSync
 from .nutrition import candidates, ingredient_overview, search_index, summary, totals
@@ -55,6 +55,10 @@ class Planner:
             # list is fetched separately by the dialogs that need it.
             result['nutrition'] = {rid: summary(totals(recipe, ingredients))
                                    for rid, recipe in self.state['recipes'].items()}
+        ingredients = self.state.get('ingredients', {})
+        result['categories'] = list(CATEGORIES)
+        result['auto_tags'] = {rid: tags for rid, recipe in self.state['recipes'].items()
+                               if (tags := auto_tags(recipe, ingredients))}
         result['today'] = dt_util.now().date().isoformat()
         result['shopping'] = shopping(self.state, result['today'])
         return result
@@ -147,7 +151,7 @@ async def ws_get(hass, connection, msg):
 
 @websocket_api.websocket_command({
     vol.Required('type'): 'essensplan/change',
-    vol.Required('operation'): vol.In(['save_recipe', 'delete_recipe', 'set_meal', 'shopping_week', 'complete', 'favorite', 'shopping_amount', 'mark_cooked', 'set_nutrition', 'set_ingredients', 'save_amounts']),
+    vol.Required('operation'): vol.In(['save_recipe', 'delete_recipe', 'set_meal', 'shopping_week', 'complete', 'favorite', 'shopping_amount', 'mark_cooked', 'set_nutrition', 'set_ingredients', 'save_amounts', 'set_tags']),
     vol.Required('payload'): dict,
     vol.Required('revision'): vol.All(int, vol.Range(min=0)),
 })

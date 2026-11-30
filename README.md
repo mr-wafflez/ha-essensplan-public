@@ -15,6 +15,7 @@ Eine lokale Custom Integration mit eigener Dashboard-Karte. Kein zusätzlicher S
 - Gleichzeitiges Bearbeiten wird durch Revisionen geprüft; fehlgeschlagenes Speichern veröffentlicht keine ungesicherten Änderungen.
 - Mealprep: einmal kochen, Reste an anderen Tagen einplanen, Gerichte als gekocht abhaken.
 - Rezepte aus bis zu drei Screenshots importieren; die Texterkennung läuft lokal.
+- Kategorien und Tags für Rezepte, automatisch „vegetarisch“ und „schnell“, Filter in Rezeptliste und Rezeptwahl.
 - Optionales Nährwertmodul: Kalorien und Makros pro Portion, Zuordnung einmal pro Zutat für alle Rezepte, eine Suche für Lebensmittel (Bundeslebensmittelschlüssel) und Supermarktprodukte, Barcode-Scan, fehlende Produkte bei Open Food Facts eintragen.
 
 Die Integration enthält ihre Dashboard-Karte bereits. Bei einer neuen Einrichtung steht der vollständige Plan direkt als **Essensplan** in der Seitenleiste bereit. Vorhandene Essensplan-Dashboards werden weiterverwendet.
@@ -119,8 +120,30 @@ erzeugt sie mit dem aktuellen Stand neu (benötigt Node.js und Playwright mit Ch
 
 ## Rezeptkarten
 
-Die Suche unter **Rezepte** findet Namen und Zutaten. Mit **★ Favorit** markierst
-du ein Rezept; **Nur Favoriten** schränkt die Ansicht ein.
+Die Suche unter **Rezepte** findet Namen, Zutaten, Kategorien und Tags. Mit
+**★ Favorit** markierst du ein Rezept; **Nur Favoriten** schränkt die Ansicht ein.
+
+### Kategorien und Tags
+
+Jedes Rezept bekommt im Editor optional eine **Kategorie** aus einer festen Liste
+(Nudeln, Reis & Getreide, Kartoffeln, Suppe & Eintopf, Salat, Auflauf & Ofen,
+Pfanne & Wok, Wraps, Burger & Brot, Frühstück, Süßes, Snacks & Beilagen) und
+beliebige **Tags**, mit Komma getrennt, höchstens 12 mit je 30 Zeichen. Schon
+verwendete Tags stehen darunter zum Antippen, damit dieselbe Schreibweise bleibt.
+
+Zwei Tags vergibt Essensplan selbst, ohne sie zu speichern:
+
+- **schnell**: Zubereitungsdauer bis 30 Minuten.
+- **vegetarisch**: keine Zutat mit Fleisch, Wurst oder Fisch im Namen und keine
+  entsprechende Nährwert-Zuordnung. Gewürze wie „Hähnchen Gewürz“, die nicht
+  zählen, werden übersprungen. Die Erkennung ist eine Hilfe, keine Garantie.
+
+Die Karten zeigen Kategorie, Tags und automatische Tags als Chips. Über der Liste
+filtern Chips nach Kategorie (eine zur Zeit) und Tags (alle gewählten müssen
+passen). In der Rezeptwahl des Wochenplans stehen Kategorien und Tags in der
+Auswahlliste.
+
+![Rezeptübersicht mit Kategorie- und Tag-Filter](docs/images/rezepte-tags.png)
 
 Beim Anlegen oder Bearbeiten öffnet **Rezept aus Screenshots** den lokalen
 Import. Wähle ein bis drei Bilder und sortiere sie bei Bedarf in Lesereihenfolge.
@@ -148,7 +171,7 @@ Platz belegt, muss das Ersetzen bestätigt werden. Die Einkaufsliste wird wie be
 Änderungen im Wochenplan aktualisiert.
 
 Im Wochenplan öffnet ein Tipp auf einen freien Platz die Suche direkt dort. Auch die leere Tageskachel öffnet sie.
-Die Auswahl lässt sich auf Favoriten oder **Zuletzt gekocht** einschränken.
+Die Auswahl lässt sich auf Favoriten, **Zuletzt gekocht**, eine Kategorie oder einen Tag einschränken.
 Datum und Platz bleiben beim anschließenden Einplanen vorbelegt.
 
 Am Kochplatz stehen die noch unverplanten Portionen und **Reste einplanen**.
@@ -368,7 +391,7 @@ Die Karte lädt Daten über die angemeldete HA-WebSocket-Verbindung. Home Assist
 
 ## Grenzen und nächste sinnvolle Erweiterungen
 
-Noch nicht enthalten: benannte Frühstück-/Mittag-/Abendplätze, Drag & Drop, Import von Rezept-Webseiten, Vorratsverwaltung, automatische Synonym-Erkennung, Tags und individuelle Nutzerrechte. Mengen im freien Zubereitungstext werden beim Skalieren nicht umgeschrieben.
+Noch nicht enthalten: benannte Frühstück-/Mittag-/Abendplätze, Drag & Drop, Import von Rezept-Webseiten, Vorratsverwaltung, automatische Synonym-Erkennung und individuelle Nutzerrechte. Mengen im freien Zubereitungstext werden beim Skalieren nicht umgeschrieben.
 
 Das Layout reagiert auf schmale Displays. Ein vollständiger Wochenplan oder langes Rezept kann scrollen; die Tageskachel ist die kompakte Variante für dein Tablet-Dashboard. 
 

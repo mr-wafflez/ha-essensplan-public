@@ -7,7 +7,7 @@ import re
 import unicodedata
 from uuid import uuid4
 
-from .nutrition import key as ingredient_key, validate_assignment, validate_ingredient
+from .nutrition import is_ignored, key as ingredient_key, validate_assignment, validate_ingredient
 
 UNITS = {'g': ('g', 1), 'kg': ('g', 1000), 'ml': ('ml', 1), 'l': ('ml', 1000),
          'stück': ('Stück', 1), 'stk': ('Stück', 1), 'el': ('EL', 1), 'tl': ('TL', 1),
@@ -72,6 +72,79 @@ def validate_recipe(raw, recipe_id=None):
     return {'id': recipe_id or uuid4().hex, 'name': text(raw.get('name')),
             'servings': str(number(raw.get('servings'), maximum=Decimal(100))),
             'ingredients': cleaned, 'steps': [text(s, 4000) for s in steps], 'image': image}
+
+
+# One main category per recipe; free tags come on top.
+CATEGORIES = ('Nudeln', 'Reis & Getreide', 'Kartoffeln', 'Suppe & Eintopf', 'Salat', 'Auflauf & Ofen',
+              'Pfanne & Wok', 'Wraps, Burger & Brot', 'Frühstück', 'Süßes', 'Snacks & Beilagen')
+MAX_TAGS = 12
+QUICK_MINUTES = 30
+# Meat and fish words in ingredient names (ASCII, as nutrition.key writes them). Matched inside
+# compounds such as "Putenbrust" or "Rinderhack"; the exceptions keep "gehackt" and
+# "Fleischtomate" vegetarian.
+_MEAT = re.compile(r'fleisch|hack|hahnchen|huhn|huhner|chicken|pute|truthahn|rind|schwein|kalb|lamm|speck|'
+                   r'bacon|schinken|salami|wurst|chorizo|kassler|doner|gyros|nugget|lachs|thunfisch|fisch|'
+                   r'garnele|shrimp|scampi|krabbe|sardelle|hering|forelle|kabeljau|muschel|\bente\b|\bgans\b')
+_NOT_MEAT = re.compile(r'\bgehack\w*|fleischtomate\w*|\b\w*rinde\b')
+
+
+def clean_tags(category, tags):
+    """Validate one recipe's category and free tags; returns (category, tags)."""
+    if category in (None, ''):
+        category = ''
+    elif category not in CATEGORIES:
+        raise ValueError('Unbekannte Kategorie')
+    if tags is None:
+        tags = []
+    if not isinstance(tags, list) or len(tags) > MAX_TAGS:
+        raise ValueError(f'Höchstens {MAX_TAGS} Tags pro Rezept')
+    cleaned, seen = [], set()
+    for tag in tags:
+        if not isinstance(tag, str) or not tag.strip() or len(tag.strip()) > 30 or any(
+                unicodedata.category(c).startswith('C') for c in tag):
+            raise ValueError('Ein Tag darf 1 bis 30 Zeichen lang sein')
+        tag = ' '.join(tag.split())
+        if tag.casefold() not in seen:
+            seen.add(tag.casefold())
+            cleaned.append(tag)
+    return category, cleaned
+
+
+def apply_tags(recipe, payload, previous=None):
+    """Take category and tags from the payload when given, else keep the previous ones."""
+    previous = previous or {}
+    category, tags = clean_tags(payload.get('category', previous.get('category')),
+                                payload.get('tags', previous.get('tags')))
+    recipe.pop('category', None)
+    recipe.pop('tags', None)
+    if category:
+        recipe['category'] = category
+    if tags:
+        recipe['tags'] = tags
+
+
+def is_meat(name, code=None):
+    if code and code[0] in 'UVWT':  # BLS: meat, poultry, sausages, fish
+        return True
+    words = _NOT_MEAT.sub(' ', ingredient_key(name))
+    return bool(_MEAT.search(words))
+
+
+def auto_tags(recipe, ingredients=None):
+    """Tags computed from the recipe itself: quick and vegetarian."""
+    result = []
+    if recipe.get('minutes') and recipe['minutes'] <= QUICK_MINUTES:
+        result.append('schnell')
+    counted = []
+    for item in recipe.get('ingredients', []):
+        entry = (ingredients or {}).get(ingredient_key(item['name']))
+        if is_ignored(item['name'], entry):
+            continue
+        assignment = item.get('nutrition') or (entry or {}).get('nutrition') or {}
+        counted.append(is_meat(item['name'], assignment.get('code')))
+    if counted and not any(counted):
+        result.append('vegetarisch')
+    return result
 
 
 def initial_state():
@@ -211,6 +284,7 @@ def mutate(state, operation, payload, today, meals_per_day=1):
             recipe['minutes'] = minutes
         if result['recipes'].get(rid, {}).get('favorite'):
             recipe['favorite'] = True
+        apply_tags(recipe, payload, result['recipes'].get(rid))
         result['recipes'][recipe['id']] = recipe
     elif operation == 'set_nutrition':
         recipe = result['recipes'].get(payload['id'])
@@ -239,6 +313,15 @@ def mutate(state, operation, payload, today, meals_per_day=1):
                 item.pop('nutrition', None)
         recipe['ingredients'] = checked
         set_ingredients(result, payload.get('ingredients', []))
+    elif operation == 'set_tags':
+        items = payload.get('items')
+        if not isinstance(items, list) or not items or len(items) > 500:
+            raise ValueError('Höchstens 500 Rezepte pro Speichervorgang')
+        for item in items:
+            recipe = result['recipes'].get(item.get('id')) if isinstance(item, dict) else None
+            if recipe is None:
+                raise ValueError('Rezept existiert nicht mehr')
+            apply_tags(recipe, item, dict(recipe))
     elif operation == 'favorite':
         recipe = result['recipes'].get(payload['id'])
         if not recipe or type(payload.get('favorite')) is not bool:

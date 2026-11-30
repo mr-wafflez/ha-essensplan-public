@@ -64,6 +64,10 @@ def fixture():
         change('save_recipe', {'name': name, 'servings': servings, 'minutes': minutes, 'steps': ['Zubereiten.'],
                                'ingredients': [{'name': n, 'quantity': q or '', 'unit': u} for n, q, u in items]})
         ids[name] = (set(state['recipes']) - before).pop()
+    change('set_tags', {'items': [{'id': ids[name], 'category': category, 'tags': tags} for name, category, tags in (
+        ('Hähnchen-Curry mit Reis', 'Reis & Getreide', ['Mealprep']), ('Linsensuppe', 'Suppe & Eintopf', ['Winter']),
+        ('Ofengemüse mit Feta', 'Auflauf & Ofen', []), ('Spaghetti Bolognese', 'Nudeln', ['Kinder']),
+        ('Griechischer Salat', 'Salat', ['Sommer']), ('Kartoffel-Lauch-Auflauf', 'Auflauf & Ofen', ['Kinder']))]})
     change('favorite', {'id': ids['Linsensuppe'], 'favorite': True})
     change('set_meal', {'date': '2026-10-12', 'slot': 1, 'recipe_id': ids['Hähnchen-Curry mit Reis'], 'servings': 2,
                         'cook_servings': 6, 'leftover': {'date': '2026-10-14', 'slot': 0, 'servings': 2}})
@@ -81,7 +85,9 @@ def fixture():
             first = nutrition.candidates(entry['name'], state['recipes'])[0]
             listed.append({'name': entry['name'], 'nutrition': {'code': first['code']}})
     change('set_ingredients', {'items': listed})
-    snapshot = dict(state, meals_per_day=2, modules={'nutrition': True}, today=TODAY,
+    snapshot = dict(state, meals_per_day=2, modules={'nutrition': True}, today=TODAY, categories=list(model.CATEGORIES),
+                    auto_tags={rid: tags for rid, r in state['recipes'].items()
+                               if (tags := model.auto_tags(r, state['ingredients']))},
                     nutrition={rid: nutrition.summary(nutrition.totals(r, state['ingredients']))
                                for rid, r in state['recipes'].items()},
                     shopping=model.shopping(state, TODAY))

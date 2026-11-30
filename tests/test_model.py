@@ -342,6 +342,56 @@ class ModelTests(unittest.TestCase):
         self.change('shopping_amount', {'key':old['amount_key'],'quantity':''})
         self.assertEqual(model.shopping(self.state,TODAY)[0]['summary'], 'Paprika (Menge offen)')
 
+    def test_category_and_tags_are_validated_and_kept_on_edit(self):
+        self.change('save_recipe', {**recipe(), 'category': 'Pfanne & Wok', 'tags': [' Kinder ', 'kinder', 'Grillen  Abend']})
+        rid = next(iter(self.state['recipes']))
+        saved = self.state['recipes'][rid]
+        self.assertEqual((saved['category'], saved['tags']), ('Pfanne & Wok', ['Kinder', 'Grillen Abend']))
+        # An edit without the fields keeps them; empty values remove them.
+        self.change('save_recipe', {**recipe('Curry mild'), 'id': rid})
+        self.assertEqual(self.state['recipes'][rid]['tags'], ['Kinder'] + ['Grillen Abend'])
+        self.change('save_recipe', {**recipe(), 'id': rid, 'category': '', 'tags': []})
+        self.assertNotIn('category', self.state['recipes'][rid])
+        self.assertNotIn('tags', self.state['recipes'][rid])
+        before = self.state
+        for bad in ({'category': 'Grillgut'}, {'tags': ['x' * 31]}, {'tags': ['a'] * 13}, {'tags': 'Kinder'},
+                    {'tags': ['zeile\nzwei']}, {'tags': ['']}):
+            with self.assertRaises(ValueError):
+                model.mutate(self.state, 'save_recipe', {**recipe(), 'id': rid, **bad}, TODAY)
+        self.assertIs(self.state, before)
+
+    def test_set_tags_changes_many_recipes_at_once(self):
+        self.change('save_recipe', {**recipe('A'), 'tags': ['alt']})
+        self.change('save_recipe', recipe('B'))
+        a, b = sorted(self.state['recipes'], key=lambda rid: self.state['recipes'][rid]['name'])
+        self.change('favorite', {'id': a, 'favorite': True})
+        self.change('set_tags', {'items': [{'id': a, 'category': 'Nudeln'}, {'id': b, 'tags': ['schnell'], 'category': 'Salat'}]})
+        self.assertEqual({k: v for k, v in self.state['recipes'][a].items() if k in ('category', 'tags', 'favorite')},
+                         {'category': 'Nudeln', 'tags': ['alt'], 'favorite': True})
+        self.assertEqual((self.state['recipes'][b]['category'], self.state['recipes'][b]['tags']), ('Salat', ['schnell']))
+        with self.assertRaises(ValueError):
+            model.mutate(self.state, 'set_tags', {'items': [{'id': a, 'tags': []}, {'id': 'weg', 'tags': []}]}, TODAY)
+        self.assertEqual(self.state['recipes'][a]['tags'], ['alt'])
+
+    def test_automatic_tags_vegetarian_and_quick(self):
+        def tags(*names, minutes=None, ingredients=None, codes=None):
+            r = {'ingredients': [{'name': n, 'quantity': None, 'unit': ''} for n in names]}
+            for item, code in zip(r['ingredients'], codes or []):
+                if code:
+                    item['nutrition'] = {'code': code}
+            if minutes:
+                r['minutes'] = minutes
+            return model.auto_tags(r, ingredients or {})
+        self.assertEqual(tags('Nudeln', 'gehackte Petersilie', 'Fleischtomate', 'Salz, Hähnchen Gewürz'), ['vegetarisch'])
+        for meat in ('Putenbrust', 'Rinderhack', 'Thunfisch', 'Speckwürfel', 'Fischsauce'):
+            self.assertEqual(tags('Reis', meat), [], meat)
+        # The nutrition assignment also counts: "Gyros" mapped to poultry, or via the household list.
+        self.assertEqual(tags('Reis', 'Streifen', codes=[None, 'V4A6100']), [])
+        self.assertEqual(tags('Reis', 'Aufschnitt', ingredients={'aufschnitt': {'name': 'Aufschnitt', 'nutrition': {'code': 'W424000'}}}), [])
+        self.assertEqual(tags('Salz', 'Pfeffer'), [])
+        self.assertEqual(tags(minutes=30), ['schnell'])
+        self.assertEqual(tags('Linsen', minutes=31), ['vegetarisch'])
+
     def test_favorite_survives_recipe_edits(self):
         rid = self.add()
         self.change('favorite', {'id':rid,'favorite':True})

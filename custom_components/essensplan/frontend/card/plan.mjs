@@ -1,5 +1,5 @@
 /* Today, week plan, slot actions and recipe detail. Mixed into the card class. */
-import {esc, offsetDay, labelDate, pretty} from './util.mjs?v=0.17.0';
+import {esc, offsetDay, labelDate, pretty} from './util.mjs?v=0.18.0';
 
 export const planMethods = {
   todayHTML() {
@@ -34,15 +34,19 @@ export const planMethods = {
     dialog.innerHTML=`<h2 id="picker-title">Rezept auswählen</h2><p>${esc(labelDate(date))} · Gericht ${slot+1}</p>
       <label>Rezepte oder Zutaten suchen<input type="search" autofocus></label>
       <label>Rezeptauswahl<select><option value="">Alle Rezepte</option><option value="favorites">Favoriten</option>
-      <option value="recent">Zuletzt gekocht</option></select></label>
+      <option value="recent">Zuletzt gekocht</option>${(()=>{const options=this.tagFilterOptions();
+        const group=(label,items)=>items.length?`<optgroup label="${label}">${items.map(o=>`<option value="${esc(o.key)}">${esc(o.label)} (${o.count})</option>`).join('')}</optgroup>`:'';
+        return group('Kategorie',options.filter(o=>o.category))+group('Tags',options.filter(o=>!o.category));})()}</select></label>
       <div class="picker-list" aria-live="polite"></div><button type="button" data-close>Abbrechen</button>`;
     const search=dialog.querySelector('input'), filter=dialog.querySelector('select'), list=dialog.querySelector('.picker-list');
     const recipes=Object.values(this.data.recipes);
     const update=()=>{
       const words=search.value.toLocaleLowerCase('de').trim().split(/\s+/);
+      const tagged=filter.value.includes(':');
       const matches=recipes.filter(r=>(filter.value!=='favorites'||r.favorite) &&
-        (filter.value!=='recent'||recent.has(r.id)) &&
-        words.every(word=>[r.name,...r.ingredients.map(i=>i.name)].join(' ').toLocaleLowerCase('de').includes(word)));
+        (filter.value!=='recent'||recent.has(r.id)) && (!tagged||this.recipeFilterKeys(r).has(filter.value)) &&
+        words.every(word=>{const {category,tags,auto}=this.recipeTags(r);
+          return [r.name,category,...tags,...auto,...r.ingredients.map(i=>i.name)].join(' ').toLocaleLowerCase('de').includes(word);}));
       matches.sort((a,b)=>(filter.value==='recent'?recent.get(b.id).localeCompare(recent.get(a.id)):0)||a.name.localeCompare(b.name,'de'));
       list.innerHTML=matches.length?matches.map(r=>`<button type="button" data-pick="${esc(r.id)}">${esc(r.name)}</button>`).join(''):
         '<p>Keine passenden Rezepte.</p>';

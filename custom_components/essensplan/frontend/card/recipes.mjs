@@ -1,13 +1,63 @@
 /* Recipe cards, recipe dialogs, images, screenshot import and the editor. Mixed into the card class. */
-import {esc, offsetDay, monday, labelDate, pretty, prepareRecipeImage} from './util.mjs?v=0.17.0';
+import {esc, offsetDay, monday, labelDate, pretty, prepareRecipeImage} from './util.mjs?v=0.18.0';
 
 export const recipesMethods = {
   recipeImage(r) {
     const fallback = '/essensplan_static/recipe-placeholder.svg';
     return `<img data-recipe-image src="${esc(r.image || fallback)}" alt="" loading="lazy" decoding="async">`;
   },
+  recipeTags(r) {
+    // Category, free tags and the tags Home Assistant computes (vegetarisch, schnell).
+    const own=new Set((r.tags||[]).map(tag=>tag.toLocaleLowerCase('de')));
+    return {category:r.category||'', tags:r.tags||[],
+      auto:(this.data.auto_tags?.[r.id]||[]).filter(tag=>!own.has(tag.toLocaleLowerCase('de')))};
+  },
+  tagChipsHTML(r) {
+    const {category,tags,auto}=this.recipeTags(r);
+    const icons={vegetarisch:'🌱 ',schnell:'⏱ '};
+    const chips=[...(category?[`<span class="tag category">${esc(category)}</span>`]:[]),
+      ...tags.map(tag=>`<span class="tag">${esc(tag)}</span>`),
+      ...auto.map(tag=>`<span class="tag auto" title="automatisch">${icons[tag]||''}${esc(tag)}</span>`)];
+    return chips.length?`<div class="tags">${chips.join('')}</div>`:'';
+  },
+  // Filter keys: c:<category> or t:<tag in lower case>; free and automatic tags of the same name match alike.
+  recipeFilterKeys(r) {
+    const {category,tags,auto}=this.recipeTags(r);
+    return new Set([...(category?[`c:${category}`]:[]),...[...tags,...auto].map(tag=>`t:${tag.toLocaleLowerCase('de')}`)]);
+  },
+  tagFilterOptions() {
+    const counts=new Map(), labels=new Map();
+    for (const r of Object.values(this.data.recipes)) {
+      const {category,tags,auto}=this.recipeTags(r);
+      for (const [key,label] of [...(category?[[`c:${category}`,category]]:[]),...[...tags,...auto].map(tag=>[`t:${tag.toLocaleLowerCase('de')}`,tag])]) {
+        counts.set(key,(counts.get(key)||0)+1); if (!labels.has(key)) labels.set(key,label);
+      }
+    }
+    const order=this.data.categories||[];
+    return [...counts.keys()].map(key=>({key,label:labels.get(key),count:counts.get(key),category:key.startsWith('c:')}))
+      .sort((a,b)=>(b.category-a.category)||(a.category?order.indexOf(a.label)-order.indexOf(b.label):(b.count-a.count)||a.label.localeCompare(b.label,'de')));
+  },
   recipeMeta(r) {
     return `${r.minutes ? `${esc(r.minutes)} Min. · ` : 'Dauer nicht angegeben · '}${esc(r.servings)} Portionen`;
+  },
+  parseTags(value) {
+    const seen=new Set();
+    return value.split(',').map(tag=>tag.trim().replace(/\s+/g,' ')).filter(tag=>{
+      const key=tag.toLocaleLowerCase('de'); if(!tag||seen.has(key)) return false; seen.add(key); return true;});
+  },
+  bindTagSuggestions(input, box) {
+    // Tags already used elsewhere, one tap adds them; keeps the spelling consistent.
+    const known=[...new Set(Object.values(this.data.recipes).flatMap(r=>r.tags||[]))].sort((a,b)=>a.localeCompare(b,'de'));
+    const draw=()=>{
+      const current=new Set(this.parseTags(input.value).map(tag=>tag.toLocaleLowerCase('de')));
+      const free=known.filter(tag=>!current.has(tag.toLocaleLowerCase('de')));
+      box.innerHTML=free.length?`<span class="hint">Vorhandene Tags:</span> ${free.map(tag=>`<button type="button" class="tag-add" data-add-tag="${esc(tag)}">+ ${esc(tag)}</button>`).join('')}`:'';
+    };
+    box.onclick=event=>{
+      const tag=event.target.closest('[data-add-tag]')?.dataset.addTag; if(!tag) return;
+      input.value=[...this.parseTags(input.value),tag].join(', '); draw(); input.focus();
+    };
+    input.addEventListener('input',draw); draw();
   },
   recipesHTML() {
     const calendar = '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-9 2v7m-3.5-3.5h7"/>';
@@ -16,10 +66,13 @@ export const recipesMethods = {
     return `<div class="row"><h2>Unsere Rezepte</h2><div class="actions">${this.data.modules?.nutrition?'<button data-ingredients>Zutaten &amp; Nährwerte</button>':''}<button class="primary" data-act="new">+ Rezept</button></div></div>
       <div class="row"><label style="flex:1">Rezepte oder Zutaten suchen<input type="search" id="recipe-search" placeholder="z. B. Paprika" value="${esc(this._recipeSearch || '')}"></label>
       <button type="button" id="favorites-only" aria-pressed="${Boolean(this._favoritesOnly)}">${this._favoritesOnly?'★ Nur Favoriten':'☆ Nur Favoriten'}</button></div>
+      ${(()=>{const options=this.tagFilterOptions(), active=new Set(this._tagFilter||[]);
+        return options.length?`<div class="tag-filter" role="group" aria-label="Nach Kategorie oder Tag filtern">${options.map(o=>
+          `<button type="button" class="${o.category?'category':''}" data-tag-filter="${esc(o.key)}" aria-pressed="${active.has(o.key)}">${esc(o.label)} <small>${o.count}</small></button>`).join('')}</div>`:'';})()}
       <p id="recipe-match-count" class="muted" aria-live="polite"></p>
       <div class="recipe-grid">${Object.values(this.data.recipes).map(r=>`<article class="recipe-card" data-recipe-card="${esc(r.id)}">
       <div class="recipe-media">${this.recipeImage(r)}<div class="bubbles">${bubble('schedule',r.id,`${r.name} einplanen`,calendar)}${bubble('recipe',r.id,`Rezeptdetails: ${r.name}`,book)}</div></div>
-      <div class="recipe-info"><h3>${esc(r.name)}</h3><small>${this.recipeMeta(r)}</small>${this.nutritionHTML(r)}<div class="actions">${this.data.modules?.nutrition && r.ingredients.length?`<button data-amounts="${esc(r.id)}">Mengen &amp; Nährwerte</button>`: ''}<button data-favorite="${esc(r.id)}" aria-pressed="${Boolean(r.favorite)}">${r.favorite?'★ Favorit':'☆ Favorit'}</button><button data-edit="${esc(r.id)}">Bearbeiten</button><button class="danger" data-delete="${esc(r.id)}">Löschen</button></div></div></article>`).join('')}</div>
+      <div class="recipe-info"><h3>${esc(r.name)}</h3><small>${this.recipeMeta(r)}</small>${this.tagChipsHTML(r)}${this.nutritionHTML(r)}<div class="actions">${this.data.modules?.nutrition && r.ingredients.length?`<button data-amounts="${esc(r.id)}">Mengen &amp; Nährwerte</button>`: ''}<button data-favorite="${esc(r.id)}" aria-pressed="${Boolean(r.favorite)}">${r.favorite?'★ Favorit':'☆ Favorit'}</button><button data-edit="${esc(r.id)}">Bearbeiten</button><button class="danger" data-delete="${esc(r.id)}">Löschen</button></div></div></article>`).join('')}</div>
       ${Object.keys(this.data.recipes).length?'':'<p>Hier entsteht eure persönliche Rezeptsammlung. Bilder sind optional.</p>'}`;
   },
   openRecipeDialog(id, trigger, schedule = false, editMeal, openLeftover = false) {
@@ -49,7 +102,7 @@ export const recipesMethods = {
       </fieldset></div>
       <label id="replace-meal" hidden><input type="checkbox"> Belegten Platz ersetzen</label>
       <p role="alert" id="dialog-error"></p><div class="actions"><button type="submit" class="primary">${current?'Speichern':'Einplanen'}</button><button type="button" data-close>Abbrechen</button></div></form>` :
-      `<div class="recipe-media detail-cover">${this.recipeImage(r)}</div><h2 id="recipe-dialog-title">${esc(r.name)}</h2><p class="muted">${this.recipeMeta(r)}</p>${this.nutritionHTML(r,true)}
+      `<div class="recipe-media detail-cover">${this.recipeImage(r)}</div><h2 id="recipe-dialog-title">${esc(r.name)}</h2><p class="muted">${this.recipeMeta(r)}</p>${this.tagChipsHTML(r)}${this.nutritionHTML(r,true)}
       <h3>Zutaten</h3><ul>${(r.ingredients.length ? r.ingredients.map(i=>`<li>${i.quantity == null ? esc(i.name) : `${pretty(Number(i.quantity))} ${esc(i.unit)} ${esc(i.name)}`}</li>`).join('') : '<li>Keine Zutaten eingetragen</li>')}</ul>
       <h3>Zubereitung</h3>${r.steps.length ? '' : '<p>Keine Zubereitung eingetragen.</p>'}<ol>${r.steps.map(step=>`<li>${esc(step).replace(/\n/g,'<br>')}</li>`).join('')}</ol>
       <div class="actions"><button class="primary" data-plan>Einplanen</button>${this.data.modules?.nutrition && r.ingredients.length?'<button data-amounts-detail>Mengen &amp; Nährwerte</button>':''}<button data-close>Schließen</button></div>`;
@@ -220,6 +273,11 @@ export const recipesMethods = {
       <label for="name">Rezeptname</label><input id="name" required maxlength="200" value="${esc(r.name)}">
       <label for="servings">Portionen im Grundrezept</label><input id="servings" type="number" min="0.1" max="100" step="0.1" required value="${esc(r.servings)}">
       <label for="minutes">Zubereitungsdauer in Minuten (optional)</label><input id="minutes" type="number" min="1" max="1440" step="1" value="${esc(r.minutes ?? '')}">
+      ${(this.data.categories||[]).length?`<label for="category">Kategorie</label><select id="category"><option value="">Keine Kategorie</option>
+        ${this.data.categories.map(c=>`<option ${r.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}
+      <label for="tags">Tags · mit Komma trennen (optional)</label><input id="tags" maxlength="400" autocomplete="off" placeholder="z. B. Kinder, Grillen" value="${esc((r.tags||[]).join(', '))}">
+      <div class="tag-suggestions" id="tag-suggestions"></div>
+      ${this._editId&&this.data.auto_tags?.[this._editId]?.length?`<p class="hint">Automatisch: ${esc(this.data.auto_tags[this._editId].join(', '))}</p>`:''}
       <label for="image-file">Rezeptbild (optional)</label><input id="image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
       <img id="image-preview" class="image-preview" alt="Vorschau des Rezeptbilds" ${r.image?`src="${esc(r.image)}"`:'hidden'}>
       <div class="actions"><button type="button" id="choose-image">Bild auswählen</button><button type="button" id="remove-image" ${r.image?'':'hidden'}>Bild entfernen</button></div>
@@ -230,6 +288,7 @@ export const recipesMethods = {
       <label for="steps">Zubereitung · ein Schritt pro Zeile</label><textarea id="steps">${esc(r.steps.join('\n'))}</textarea><div class="actions spacer"><button class="primary" type="submit">Rezept speichern</button><button type="button" id="cancel">Abbrechen</button></div></form>`;
     const form=this.shadowRoot.querySelector('form');
     const field=key=>this.shadowRoot.querySelector(`#${key}`);
+    this.bindTagSuggestions(field('tags'),field('tag-suggestions'));
     let imagePath=r.image, pendingImage=null, preparing=false, saving=false, selection=0;
     const imageStatus=field('image-status');
     const preview=field('image-preview');
@@ -342,7 +401,7 @@ export const recipesMethods = {
         choose.disabled=true;
         status.textContent='Screenshots werden lokal gelesen …';
         try {
-          ocr=await import('/essensplan_static/recipe-ocr.mjs?v=0.17.0');
+          ocr=await import('/essensplan_static/recipe-ocr.mjs?v=0.18.0');
           const result=await ocr.recognizeRecipe(selected,(page,progress)=>{
             if (active()) status.textContent=`Bild ${page} von ${selected.length} wird lokal gelesen … ${progress} %`;
           },controller.signal);
@@ -465,7 +524,12 @@ export const recipesMethods = {
         }
         items.push(item);
       }
+      const tags=this.parseTags(value('tags'));
+      if (tags.length>12 || tags.some(tag=>tag.length>30)) {
+        field('error').textContent='Höchstens 12 Tags mit je bis zu 30 Zeichen.'; field('tags').focus(); return;
+      }
       const payload = {name:value('name'),servings:value('servings'),minutes:value('minutes') ? Number(value('minutes')) : null,image:imagePath,
+        category:field('category')?.value||'',tags,
         ingredients:items,
         steps:value('steps').split('\n').filter(s=>s.trim())};
       if (this._editId) payload.id=this._editId;
