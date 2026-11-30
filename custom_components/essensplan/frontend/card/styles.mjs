@@ -11,6 +11,8 @@ export const CARD_STYLES = `
       .tile{width:100%;text-align:left;touch-action:pan-y;padding:18px;border-radius:16px;background:var(--secondary-background-color,#8881)}.tile strong{display:block;font-size:24px;margin:8px 0}.tile small{display:block}
       .meals{display:grid;gap:10px}.tile .cta{display:block;margin-top:10px;font-weight:650;color:var(--primary-color)}
       .day{padding:14px 0;border-bottom:1px solid var(--divider-color,#8883)}.day.today{border-left:3px solid var(--primary-color);padding-left:10px}
+      .tags{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.tag{font-size:12px;line-height:1.5;padding:0 8px;border-radius:999px;background:color-mix(in srgb,var(--primary-color) 14%,transparent)}.tag.category{background:var(--primary-color);color:var(--text-primary-color,#fff)}.tag.auto{background:none;border:1px solid var(--divider-color,#8886)}
+      .tag-filter{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.tag-filter button,.tag-add{border-radius:999px;padding:4px 12px}.tag-filter button[aria-pressed=true]{background:var(--primary-color);color:var(--text-primary-color,#fff)}.tag-filter small{opacity:.75}.tag-filter button.category{font-weight:600}.tag-suggestions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
       .day-head{display:flex;align-items:center;gap:8px}.badge{font-size:12px;padding:2px 10px;border-radius:999px;background:var(--primary-color);color:var(--text-primary-color,#fff)}
       .slot{display:flex;align-items:stretch;gap:8px;margin:8px 0 0}
       .slot button.slot-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left;min-height:58px;padding:12px 16px;border-radius:18px}
@@ -78,7 +80,7 @@ export const CARD_STYLES = `
       ha-card{
         color:var(--ep-text);border-radius:26px;border:1px solid var(--ep-edge);
         background:var(--ep-surface);
-        background-image:url("/essensplan_static/kitchen-background.svg?v=0.17.0"),
+        background-image:url("/essensplan_static/kitchen-background.svg?v=0.18.0"),
           radial-gradient(ellipse at top left,#d9a47524,transparent 68%);
         background-size:min(100%,640px) auto,100% 360px;
         background-position:top right,top left;background-repeat:no-repeat;
@@ -109,7 +111,7 @@ export const CARD_STYLES = `
       dialog{box-shadow:0 16px 54px #0005,inset 0 1px 0 var(--ep-glint)}
       @supports (color:color-mix(in srgb,white,black)){
         ha-card{
-          background-image:url("/essensplan_static/kitchen-background.svg?v=0.17.0"),
+          background-image:url("/essensplan_static/kitchen-background.svg?v=0.18.0"),
             radial-gradient(ellipse at 2% 0%,color-mix(in srgb,#e6ad7d 20%,transparent),transparent 63%),
             radial-gradient(ellipse at 96% 16%,color-mix(in srgb,#9baa7f 18%,transparent),transparent 65%),
             radial-gradient(ellipse at 5% 100%,color-mix(in srgb,var(--ep-accent) 12%,transparent),transparent 66%);

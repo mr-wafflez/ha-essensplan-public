@@ -78,6 +78,9 @@ async def verify(component):
         summary = snapshot['nutrition'][rid]
         assert set(summary) == {'total', 'portion', 'used', 'open'}, summary
         assert summary['open'] == {'mapping': ['rote Linsen', 'Zwiebel']}, summary
+        # Categories come from Home Assistant; automatic tags are computed, not stored.
+        assert 'Nudeln' in snapshot['categories'] and snapshot['auto_tags'] == {rid: ['vegetarisch']}, snapshot['auto_tags']
+        assert 'tags' not in snapshot['recipes'][rid]
 
         # The ingredient list comes on request, with the revision it belongs to.
         [got] = await call(2, {'type': 'essensplan/ingredients'})
@@ -107,6 +110,9 @@ async def verify(component):
         assert not got['success'] and got['error']['code'] == 'invalid_format', got
         [got] = await call(7, {'type': 'essensplan/product_contribute', 'consent': True, 'product': package_data})
         assert not got['success'] and got['error']['code'] == 'contribute_failed' and 'Konto' in got['error']['message'], got
+        [got] = await call(8, {'type': 'essensplan/change', 'operation': 'set_tags', 'revision': planner.state['revision'],
+                               'payload': {'items': [{'id': rid, 'category': 'Suppe & Eintopf', 'tags': ['Winter']}]}})
+        assert got['success'] and got['result']['recipes'][rid]['tags'] == ['Winter'], got
 
         # With the module off, the ingredient list is refused instead of computed.
         planner.nutrition_enabled = False
@@ -115,7 +121,7 @@ async def verify(component):
         assert not got['success'] and got['error']['code'] == 'not_enabled', got
         await hass.async_stop(force=True)
     print('PASS: real HA WebSocket connection, compact snapshot, ingredient list on request, '
-          'change events to subscribers, unsubscribe on close, contribution needs consent and account, '
+          'categories and tags, change events to subscribers, unsubscribe on close, contribution needs consent and account, '
           'disabled module refused')
 
 

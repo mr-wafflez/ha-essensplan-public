@@ -88,8 +88,14 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
   await page.keyboard.press('Escape');
   await dialog.waitFor({state: 'detached'});
 
-  // Household ingredient list with suggestions.
+  // Recipe overview with category and tag filters; one filter active.
   await page.evaluate(() => { card._mode = 'recipes'; card.render(); });
+  await card.locator('[data-tag-filter="t:kinder"]').click();
+  await page.waitForTimeout(300);
+  await shot('rezepte-tags.png', card, 900, 10);
+  await card.locator('[data-tag-filter="t:kinder"]').click();
+
+  // Household ingredient list with suggestions.
   await card.locator('[data-ingredients]').click();
   await dialog.getByText('Vorschlag:', {exact: false}).first().waitFor();
   await dialog.locator('[data-filter="all"]').click();

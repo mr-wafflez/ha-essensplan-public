@@ -1,10 +1,10 @@
-/* Essensplan 0.17.0 – bundled with the integration; no CDN or build step. */
-import {esc, offsetDay, monday} from './card/util.mjs?v=0.17.0';
-import {CARD_STYLES} from './card/styles.mjs?v=0.17.0';
-import {planMethods} from './card/plan.mjs?v=0.17.0';
-import {recipesMethods} from './card/recipes.mjs?v=0.17.0';
-import {nutritionMethods} from './card/nutrition.mjs?v=0.17.0';
-import {shoppingMethods} from './card/shopping.mjs?v=0.17.0';
+/* Essensplan 0.18.0 – bundled with the integration; no CDN or build step. */
+import {esc, offsetDay, monday} from './card/util.mjs?v=0.18.0';
+import {CARD_STYLES} from './card/styles.mjs?v=0.18.0';
+import {planMethods} from './card/plan.mjs?v=0.18.0';
+import {recipesMethods} from './card/recipes.mjs?v=0.18.0';
+import {nutritionMethods} from './card/nutrition.mjs?v=0.18.0';
+import {shoppingMethods} from './card/shopping.mjs?v=0.18.0';
 
 class EssensplanCard extends HTMLElement {
   constructor() {
@@ -174,13 +174,25 @@ class EssensplanCard extends HTMLElement {
         let found=0;
         root.querySelectorAll('[data-recipe-card]').forEach(card=>{
           const r=this.data.recipes[card.dataset.recipeCard];
-          const haystack=normalized([r.name,...r.ingredients.map(i=>i.name)].join(' '));
-          card.hidden=(this._favoritesOnly&&!r.favorite)||!words.every(word=>haystack.includes(word));
+          const {category,tags,auto}=this.recipeTags(r);
+          const haystack=normalized([r.name,category,...tags,...auto,...r.ingredients.map(i=>i.name)].join(' '));
+          const keys=this.recipeFilterKeys(r);
+          card.hidden=(this._favoritesOnly&&!r.favorite)||!(this._tagFilter||[]).every(key=>keys.has(key))||
+            !words.every(word=>haystack.includes(word));
           if (!card.hidden) found++;
         });
         root.querySelector('#recipe-match-count').textContent=found?`${found} Rezepte`:'Keine passenden Rezepte';
       };
       search.oninput=()=>{this._recipeSearch=search.value;update();};
+      root.querySelectorAll('[data-tag-filter]').forEach(button=>button.onclick=()=>{
+        // Categories exclude each other; tags combine (all must match).
+        const key=button.dataset.tagFilter, active=new Set(this._tagFilter||[]);
+        if (active.has(key)) active.delete(key);
+        else { if (key.startsWith('c:')) for (const k of active) if (k.startsWith('c:')) active.delete(k); active.add(key); }
+        this._tagFilter=[...active];
+        root.querySelectorAll('[data-tag-filter]').forEach(b=>b.setAttribute('aria-pressed',String(active.has(b.dataset.tagFilter))));
+        update();
+      });
       favorites.onclick=()=>{
         this._favoritesOnly=!this._favoritesOnly;
         favorites.setAttribute('aria-pressed',String(this._favoritesOnly));

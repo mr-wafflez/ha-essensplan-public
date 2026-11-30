@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.18.0
+
+- **Kategorien und Tags:** Jedes Rezept kann eine Kategorie aus einer festen Liste und bis zu 12 freie Tags haben. Im Editor stehen schon verwendete Tags zum Antippen bereit.
+- Automatische Tags **schnell** (bis 30 Minuten) und **vegetarisch** (keine Fleisch-, Wurst- oder Fischzutat) werden berechnet, nicht gespeichert.
+- Rezeptkarten und Rezeptdetails zeigen die Tags als Chips. Über der Rezeptliste filtern Chips nach Kategorie und Tags; die Suche findet auch Tags. Die Rezeptwahl im Wochenplan filtert ebenfalls nach Kategorie oder Tag.
+- Neue Änderung `set_tags` setzt Kategorie und Tags für viele Rezepte auf einmal.
+
 ## 0.17.0
 
 - **Bei Open Food Facts eintragen:** Findet das Nachschlagen eines Barcodes kein Produkt mit Nährwerten, kannst du Name, Marke, Packungsgröße und die vier Werte pro 100 g von der Packung eintragen, optional mit Foto der Nährwerttabelle. Das Produkt ist danach sofort ausgewählt.
