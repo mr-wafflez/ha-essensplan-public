@@ -23,11 +23,11 @@ testweise zu parken; was fertig ist, kommt hierher.
 
 ## Einspielen auf der Home-Assistant-Installation des Maintainers
 
-- Der Maintainer spielt neue Versionen selbst ein. Nicht auf seiner Installation
-  installieren, keine Sicherungen anlegen und keinen Neustart auslösen, außer er bittet
-  ausdrücklich darum.
+- Neue Versionen spielt der Maintainer selbst ein. Nicht auf dieser Installation
+  installieren, keine Sicherungen anlegen und keinen Neustart auslösen, außer es wird
+  ausdrücklich darum gebeten.
 - Datenänderungen über die Integration (z. B. Rezepte, Mengen, Tags) nur nach Absprache
-  und erst, wenn die dafür nötige Version bei ihm läuft.
+  und erst, wenn die dafür nötige Version dort läuft.
 
 ## Was nicht ins Repository gehört
 
