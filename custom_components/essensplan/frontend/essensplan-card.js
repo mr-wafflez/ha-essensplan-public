@@ -1,10 +1,11 @@
-/* Essensplan 0.19.2 – bundled with the integration; no CDN or build step. */
-import {esc, offsetDay, monday} from './card/util.mjs?v=0.19.2';
-import {CARD_STYLES} from './card/styles.mjs?v=0.19.2';
-import {planMethods} from './card/plan.mjs?v=0.19.2';
-import {recipesMethods} from './card/recipes.mjs?v=0.19.2';
-import {nutritionMethods} from './card/nutrition.mjs?v=0.19.2';
-import {shoppingMethods} from './card/shopping.mjs?v=0.19.2';
+/* Essensplan 0.20.0 – bundled with the integration; no CDN or build step. */
+import {esc, offsetDay, monday} from './card/util.mjs?v=0.20.0';
+import {CARD_STYLES} from './card/styles.mjs?v=0.20.0';
+import {planMethods} from './card/plan.mjs?v=0.20.0';
+import {recipesMethods} from './card/recipes.mjs?v=0.20.0';
+import {nutritionMethods} from './card/nutrition.mjs?v=0.20.0';
+import {shoppingMethods} from './card/shopping.mjs?v=0.20.0';
+import {cookMethods} from './card/cook.mjs?v=0.20.0';
 
 class EssensplanCard extends HTMLElement {
   constructor() {
@@ -58,11 +59,13 @@ class EssensplanCard extends HTMLElement {
     } catch {
       this._unsubscribe=null;
     } finally { this._subscribing=false; }
+    this.cookSubscribe();
   }
   disconnectedCallback() {
     clearInterval(this._interval); clearTimeout(this._hold);
     const unsubscribe=this._unsubscribe; this._unsubscribe=null;
     Promise.resolve().then(()=>unsubscribe?.()).catch(()=>{});
+    this.cookUnsubscribe();
     this.clearImagePreview();
     this.clearOcrPreview();
     this._barcodeStop?.();
@@ -161,12 +164,13 @@ class EssensplanCard extends HTMLElement {
     const active = d && mode === 'detail' ? this.backMode() : mode;
     const nav = d ? `<nav aria-label="Essensplan">${[['today','🍽️','Heute'],['week','🗓️','Woche'],['recipes','📖','Rezepte'],['shopping','🛒','Einkauf']].map(([key,icon,label])=>
       `<button type="button" data-mode="${key}"${active===key?' aria-current="page"':''}><span class="ico" aria-hidden="true">${icon}</span><span>${label}</span></button>`).join('')}</nav>` : '';
-    this.shadowRoot.innerHTML = `<style>${CARD_STYLES}</style><ha-card>${nav}<div id="error" role="alert">${esc(this._error)}</div>${this._notice?`<p role="status" tabindex="-1">${esc(this._notice)}</p>`:''}${body}</ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${CARD_STYLES}</style><ha-card>${nav}<div id="error" role="alert">${esc(this._error)}</div>${this._notice?`<p role="status" tabindex="-1">${esc(this._notice)}</p>`:''}${d?this.cookBannerHTML():''}${body}</ha-card>`;
     this.bind();
     this.autoCook(mode);
   }
   bind() {
     const root=this.shadowRoot;
+    this.bindCookBanner();
     const search=root.querySelector('#recipe-search'), favorites=root.querySelector('#favorites-only');
     if (search && favorites) {
       const normalized=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('de');
@@ -273,4 +277,4 @@ window.customCards=window.customCards||[];
 if (!window.customCards.some(card=>card.type==='essensplan-card')) {
   window.customCards.push({type:'essensplan-card',name:'Essensplan',description:'Tagesgericht, Wochenplan, Rezepte und Einkaufsliste',preview:false});
 }
-Object.assign(EssensplanCard.prototype, planMethods, recipesMethods, nutritionMethods, shoppingMethods);
+Object.assign(EssensplanCard.prototype, planMethods, recipesMethods, nutritionMethods, shoppingMethods, cookMethods);

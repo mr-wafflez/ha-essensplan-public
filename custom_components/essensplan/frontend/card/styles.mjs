@@ -27,6 +27,23 @@ export const CARD_STYLES = `
       .ingredients li{margin-bottom:6px}
       dialog.cook{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:none;border-radius:0;padding:0;display:flex;flex-direction:column;overflow:hidden}
       dialog.cook:not([open]){display:none}
+      .cook-banner{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:10px 12px;border-radius:16px;background:color-mix(in srgb,var(--primary-color) 10%,transparent);border:1px solid color-mix(in srgb,var(--primary-color) 30%,transparent)}
+      .cook-resume{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.cook-resume .link{margin-left:auto}
+      .cook-timers{display:flex;flex-wrap:wrap;gap:8px;padding:8px 16px 0}.cook-banner .cook-timers{padding:0}
+      .timer{display:flex;align-items:center;gap:8px;padding:4px 6px 4px 12px;border-radius:999px;background:var(--secondary-background-color,#8882);font-variant-numeric:tabular-nums}
+      .timer b{font-size:18px;min-width:3.6em}.timer button{min-height:34px;min-width:34px;padding:2px 10px;border-radius:999px}.timer.paused b{opacity:.6}
+      .timer.ringing{background:var(--error-color,#db4437);color:#fff;animation:ring 1s ease-in-out infinite}.timer.ringing button{background:#fff;color:var(--error-color,#db4437);border-color:#fff}
+      @keyframes ring{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--error-color,#db4437) 35%,transparent)}}@media(prefers-reduced-motion:reduce){.timer.ringing{animation:none}}
+      .step-timers{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.timer-start{font-size:17px;padding:10px 16px;border-radius:999px}
+      .cook-add-timer{border-radius:999px;padding:0 14px}
+      .cook-list.prep li{display:flex;align-items:center;gap:8px}.cook-list.prep label{flex:1}.miss{flex:none;font-size:14px;padding:4px 12px;border-radius:999px}.miss[aria-pressed=true]{background:color-mix(in srgb,var(--warning-color,#e65100) 18%,transparent);border-color:var(--warning-color,#e65100)}
+      .cook-list li.missing .amt,.cook-list li.missing span{color:var(--warning-color,#e65100)}
+      .cook-note{padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--warning-color,#e65100) 10%,transparent);font-size:17px}
+      .cook-error{margin:8px 16px 0;color:var(--error-color,#db4437)}
+      .stars{display:flex;gap:4px;border:none;padding:0;margin:0 0 8px}.stars legend{margin-bottom:4px}.stars label{margin:0;cursor:pointer;font-size:34px;line-height:1;color:var(--divider-color,#8886)}.stars input{position:absolute;opacity:0;width:1px;height:1px}
+      .stars label:has(~ label input:checked),.stars label:has(input:checked){color:#f5a623}.stars input:focus-visible+span{outline:2px solid var(--primary-color);outline-offset:2px}
+      .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+      dialog.finish textarea{min-height:80px}
       .cook-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px max(16px,env(safe-area-inset-left)) 10px;border-bottom:1px solid var(--divider-color,#8883)}.cook-head>div{flex:1;min-width:0}.cook-head .portions{order:3;flex-basis:100%;justify-content:center}.cook-close{order:2}@media(min-width:620px){.cook-head .portions{order:0;flex-basis:auto}}.cook-head small{display:block;color:var(--secondary-text-color)}.cook-head strong{font-size:20px;overflow-wrap:anywhere}
       .cook-close{width:48px;padding:0;font-size:20px;border-radius:999px}
       .cook-progress{display:flex;gap:4px;padding:10px 16px 0}.cook-progress span{flex:1;height:5px;border-radius:9px;background:var(--divider-color,#8884)}.cook-progress .done{background:color-mix(in srgb,var(--primary-color) 55%,transparent)}.cook-progress .now{background:var(--primary-color)}
@@ -96,7 +113,7 @@ export const CARD_STYLES = `
       ha-card{
         color:var(--ep-text);border-radius:26px;border:1px solid var(--ep-edge);
         background:var(--ep-surface);
-        background-image:url("/essensplan_static/kitchen-background.svg?v=0.19.2"),
+        background-image:url("/essensplan_static/kitchen-background.svg?v=0.20.0"),
           radial-gradient(ellipse at top left,#d9a47524,transparent 68%);
         background-size:min(100%,640px) auto,100% 360px;
         background-position:top right,top left;background-repeat:no-repeat;
@@ -128,7 +145,7 @@ export const CARD_STYLES = `
       dialog.cook,dialog.cook[open]{background:var(--primary-background-color,var(--ep-surface));border:none;border-radius:0;box-shadow:none;backdrop-filter:none}
       @supports (color:color-mix(in srgb,white,black)){
         ha-card{
-          background-image:url("/essensplan_static/kitchen-background.svg?v=0.19.2"),
+          background-image:url("/essensplan_static/kitchen-background.svg?v=0.20.0"),
             radial-gradient(ellipse at 2% 0%,color-mix(in srgb,#e6ad7d 20%,transparent),transparent 63%),
             radial-gradient(ellipse at 96% 16%,color-mix(in srgb,#9baa7f 18%,transparent),transparent 65%),
             radial-gradient(ellipse at 5% 100%,color-mix(in srgb,var(--ep-accent) 12%,transparent),transparent 66%);

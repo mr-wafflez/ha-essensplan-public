@@ -12,7 +12,11 @@
           "sync_target": "Ziel-Einkaufsliste",
           "off_user": "Open-Food-Facts-Benutzername (zum Eintragen von Produkten)",
           "off_password": "Open-Food-Facts-Passwort (leer lassen = unverändert)",
-          "off_staging": "Open-Food-Facts-Testserver verwenden"
+          "off_staging": "Open-Food-Facts-Testserver verwenden",
+          "cook_notify": "Benachrichtigen, wenn ein Kochtimer abläuft"
+        },
+        "data_description": {
+          "cook_notify": "Optional. Ohne Auswahl klingelt der Timer nur im geöffneten Kochmodus. Außerdem gibt es das Ereignis essensplan_timer_finished für eigene Automationen."
         }
       }
     },

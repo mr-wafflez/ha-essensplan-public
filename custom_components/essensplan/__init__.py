@@ -12,13 +12,14 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import (CONF_MEALS_PER_DAY, CONF_NUTRITION_ENABLED, CONF_OFF_PASSWORD, CONF_OFF_STAGING, CONF_OFF_USER,
+from .const import (CONF_COOK_NOTIFY, CONF_MEALS_PER_DAY, CONF_NUTRITION_ENABLED, CONF_OFF_PASSWORD, CONF_OFF_STAGING, CONF_OFF_USER,
                     DEFAULT_MEALS_PER_DAY, DOMAIN, PLATFORMS)
 from .model import CATEGORIES, auto_tags, initial_state, mutate, normalize_state, shopping
 from .frontend import async_register_frontend, async_setup_frontend_entry, async_unload_frontend_entry
 from .sync import ShoppingSync
 from .nutrition import candidates, ingredient_overview, search_index, summary, totals
 from .products import ProductLookup
+from .kitchen import Kitchen
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -86,6 +87,8 @@ async def async_setup(hass, config):
     websocket_api.async_register_command(hass, ws_ingredients)
     websocket_api.async_register_command(hass, ws_product_contribute)
     websocket_api.async_register_command(hass, ws_subscribe)
+    websocket_api.async_register_command(hass, ws_cook)
+    websocket_api.async_register_command(hass, ws_cook_subscribe)
     async def sync_shopping_list(call):
         planner = hass.data.get(DOMAIN)
         if planner is None:
@@ -111,14 +114,18 @@ async def async_setup_entry(hass, entry):
                                          entry.options.get(CONF_OFF_STAGING, False))
     planner.state = normalize_state(await planner.store.async_load() or initial_state())
     planner.sync = ShoppingSync(hass, entry, planner)
+    planner.kitchen = Kitchen(hass, planner, entry.options.get(CONF_COOK_NOTIFY, []))
+    await planner.kitchen.load()
     hass.data[DOMAIN] = planner
     entry.async_on_unload(async_track_time_change(hass, planner.notify, hour=0, minute=0, second=0))
     try:
         await async_setup_frontend_entry(hass)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         await planner.sync.start()
+        planner.kitchen.register_voice()
         entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     except Exception:
+        planner.kitchen.unload()
         await planner.sync.stop()
         async_unload_frontend_entry(hass)
         hass.data.pop(DOMAIN, None)
@@ -128,6 +135,7 @@ async def async_setup_entry(hass, entry):
 
 async def async_unload_entry(hass, entry):
     if await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        hass.data[DOMAIN].kitchen.unload()
         await hass.data[DOMAIN].sync.stop()
         async_unload_frontend_entry(hass)
         hass.data.pop(DOMAIN, None)
@@ -151,7 +159,7 @@ async def ws_get(hass, connection, msg):
 
 @websocket_api.websocket_command({
     vol.Required('type'): 'essensplan/change',
-    vol.Required('operation'): vol.In(['save_recipe', 'delete_recipe', 'set_meal', 'shopping_week', 'complete', 'favorite', 'shopping_amount', 'mark_cooked', 'set_nutrition', 'set_ingredients', 'save_amounts', 'set_tags']),
+    vol.Required('operation'): vol.In(['save_recipe', 'delete_recipe', 'set_meal', 'shopping_week', 'complete', 'favorite', 'shopping_amount', 'mark_cooked', 'set_nutrition', 'set_ingredients', 'save_amounts', 'set_tags', 'add_extra', 'remove_extra', 'recipe_feedback']),
     vol.Required('payload'): dict,
     vol.Required('revision'): vol.All(int, vol.Range(min=0)),
 })
@@ -278,3 +286,47 @@ async def ws_product_contribute(hass, connection, msg):
         connection.send_error(msg['id'], 'contribute_failed', str(err))
     else:
         connection.send_result(msg['id'], result)
+
+
+COOK_ACTIONS = ['start', 'update', 'end', 'missing', 'timer_start', 'timer_pause', 'timer_resume', 'timer_cancel']
+
+
+@websocket_api.websocket_command({
+    vol.Required('type'): 'essensplan/cook',
+    vol.Required('action'): vol.In(COOK_ACTIONS),
+    vol.Optional('payload', default={}): dict,
+})
+@websocket_api.async_response
+async def ws_cook(hass, connection, msg):
+    """Cooking sessions and timers, shared by every open card and by Assist."""
+    planner = hass.data.get(DOMAIN)
+    if planner is None:
+        connection.send_error(msg['id'], 'not_loaded', 'Essensplan ist nicht geladen')
+        return
+    try:
+        state, ref = await planner.kitchen.act(msg['action'], msg['payload'])
+    except (ValueError, KeyError, TypeError) as err:
+        connection.send_error(msg['id'], 'invalid_input', str(err))
+    except (OSError, HomeAssistantError):
+        _LOGGER.exception('Kochmodus konnte nicht gespeichert werden')
+        connection.send_error(msg['id'], 'save_failed', 'Speichern fehlgeschlagen; Details im HA-Protokoll')
+    else:
+        connection.send_result(msg['id'], {**state, 'ref': ref})
+
+
+@websocket_api.websocket_command({vol.Required('type'): 'essensplan/cook_subscribe'})
+@callback
+def ws_cook_subscribe(hass, connection, msg):
+    """Send the cooking state now and after every change; it is small, so it is sent whole."""
+    planner = hass.data.get(DOMAIN)
+    if planner is None:
+        connection.send_error(msg['id'], 'not_loaded', 'Essensplan ist nicht geladen')
+        return
+
+    @callback
+    def forward():
+        connection.send_message(websocket_api.event_message(msg['id'], planner.kitchen.snapshot()))
+
+    connection.subscriptions[msg['id']] = planner.kitchen.subscribe(forward)
+    connection.send_result(msg['id'])
+    forward()

@@ -3,7 +3,7 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 from .compat import vol
-from .const import (CONF_MEALS_PER_DAY, CONF_NUTRITION_ENABLED, CONF_OFF_PASSWORD, CONF_OFF_STAGING, CONF_OFF_USER,
+from .const import (CONF_COOK_NOTIFY, CONF_MEALS_PER_DAY, CONF_NUTRITION_ENABLED, CONF_OFF_PASSWORD, CONF_OFF_STAGING, CONF_OFF_USER,
                     CONF_SYNC_ENABLED, CONF_SYNC_TARGET, DEFAULT_MEALS_PER_DAY, DOMAIN, MAX_MEALS_PER_DAY)
 from .sync import valid_target
 
@@ -69,8 +69,18 @@ class EssensplanOptionsFlow(config_entries.OptionsFlow):
                     data[CONF_OFF_PASSWORD] = password
                     if user_input.get(CONF_OFF_STAGING, options.get(CONF_OFF_STAGING, False)):
                         data[CONF_OFF_STAGING] = True
+                # Notify services for finished kitchen timers; by default the timer only rings in the card.
+                notify = [s for s in user_input.get(CONF_COOK_NOTIFY, options.get(CONF_COOK_NOTIFY, []))
+                          if s in self._notify_services()]
+                data.pop(CONF_COOK_NOTIFY, None)
+                if notify:
+                    data[CONF_COOK_NOTIFY] = notify
                 return self.async_create_entry(title='', data=data)
         return self._form(errors, {**options, **(user_input or {})})
+
+    def _notify_services(self):
+        return sorted(s for s in self.hass.services.async_services().get('notify', {})
+                      if s not in ('notify', 'send_message'))
 
     def _form(self, errors, values):
         return self.async_show_form(step_id='init', errors=errors, data_schema=vol.Schema({
@@ -88,4 +98,7 @@ class EssensplanOptionsFlow(config_entries.OptionsFlow):
             vol.Optional(CONF_OFF_PASSWORD): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
             vol.Optional(CONF_OFF_STAGING, default=values.get(CONF_OFF_STAGING, False)): selector.BooleanSelector(),
+            vol.Optional(CONF_COOK_NOTIFY, default=values.get(CONF_COOK_NOTIFY, [])): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=self._notify_services(), multiple=True,
+                                              mode=selector.SelectSelectorMode.DROPDOWN)),
         }))

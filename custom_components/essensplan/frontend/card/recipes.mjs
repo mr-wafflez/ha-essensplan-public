@@ -1,5 +1,5 @@
 /* Recipe cards, recipe dialogs, images, screenshot import and the editor. Mixed into the card class. */
-import {esc, offsetDay, monday, labelDate, pretty, prepareRecipeImage} from './util.mjs?v=0.19.2';
+import {esc, offsetDay, monday, labelDate, pretty, prepareRecipeImage} from './util.mjs?v=0.20.0';
 
 export const recipesMethods = {
   recipeImage(r) {
@@ -91,7 +91,7 @@ export const recipesMethods = {
       <label for="plan-slot">Platz im Tagesplan</label><select id="plan-slot" ${editMeal?'disabled':''}></select>
       <label for="plan-servings">Portionen an diesem Platz</label><input required type="number" min="0.1" max="100" step="0.1" id="plan-servings" value="${esc(current?.servings || r.servings)}">
       <label for="plan-source">Mealprep</label><select id="plan-source"></select>
-      <div id="plan-cook-row"><label for="plan-cook">Insgesamt kochen (optional)</label><input type="number" min="0.1" max="100" step="0.1" id="plan-cook" value="${esc(current?.cook_servings ?? '')}" placeholder="Wie geplant">
+      <div id="plan-cook-row"><label for="plan-cook">Insgesamt kochen (optional)</label><input type="number" min="0.1" max="100" step="0.1" id="plan-cook" value="${esc(current?.cook_servings ?? this._cookPrefill ?? '')}" placeholder="Wie geplant">
       <p id="plan-spare" class="hint" aria-live="polite"></p>
       <button type="button" id="plan-add-leftover" hidden>Reste einplanen</button>
       <fieldset id="plan-leftover" hidden><legend>Reste einplanen</legend>
@@ -401,7 +401,7 @@ export const recipesMethods = {
         choose.disabled=true;
         status.textContent='Screenshots werden lokal gelesen …';
         try {
-          ocr=await import('/essensplan_static/recipe-ocr.mjs?v=0.19.2');
+          ocr=await import('/essensplan_static/recipe-ocr.mjs?v=0.20.0');
           const result=await ocr.recognizeRecipe(selected,(page,progress)=>{
             if (active()) status.textContent=`Bild ${page} von ${selected.length} wird lokal gelesen … ${progress} %`;
           },controller.signal);

@@ -42,6 +42,15 @@ def monday(value):
     return (result - timedelta(days=result.weekday())).isoformat()
 
 
+def validate_image(image):
+    if not isinstance(image, str) or len(image) > 500 or (image and not (
+        image.startswith('/local/')
+        or re.fullmatch(r'/api/image/serve/[0-9a-f]{32}/original', image)
+    )):
+        raise ValueError('Bitte ein Bild hochladen oder ein vorhandenes lokales Rezeptbild verwenden')
+    return image
+
+
 def validate_recipe(raw, recipe_id=None):
     ingredients = raw.get('ingredients', [])
     steps = raw.get('steps', [])
@@ -63,12 +72,7 @@ def validate_recipe(raw, recipe_id=None):
             quantity = str(number(quantity))
         cleaned.append({'name': text(item.get('name')), 'quantity': quantity,
                         'unit': unit.lower().strip()})
-    image = raw.get('image', '')
-    if not isinstance(image, str) or len(image) > 500 or (image and not (
-        image.startswith('/local/')
-        or re.fullmatch(r'/api/image/serve/[0-9a-f]{32}/original', image)
-    )):
-        raise ValueError('Bitte ein Bild hochladen oder ein vorhandenes lokales Rezeptbild verwenden')
+    image = validate_image(raw.get('image', ''))
     return {'id': recipe_id or uuid4().hex, 'name': text(raw.get('name')),
             'servings': str(number(raw.get('servings'), maximum=Decimal(100))),
             'ingredients': cleaned, 'steps': [text(s, 4000) for s in steps], 'image': image}
@@ -148,7 +152,8 @@ def auto_tags(recipe, ingredients=None):
 
 
 def initial_state():
-    return {'recipes': {}, 'plan': {}, 'completed': [], 'shopping_week': '', 'revision': 0, 'ingredients': {}}
+    return {'recipes': {}, 'plan': {}, 'completed': [], 'shopping_week': '', 'revision': 0, 'ingredients': {},
+            'extras': []}
 
 
 def meals_for(state, stamp):
@@ -162,6 +167,7 @@ def normalize_state(state):
     result = deepcopy(state)
     result['plan'] = {stamp: deepcopy(meals_for(state, stamp)) for stamp in state['plan']}
     result.setdefault('ingredients', {})
+    result.setdefault('extras', [])
     return result
 
 
@@ -265,6 +271,12 @@ def shopping(state, today):
             uid, summary = key, f'{display} (Menge offen)'
         result.append({'uid': uid, 'summary': summary, 'completed': uid in state['completed'],
                        'amount_key': key, 'ingredient': display, 'amount': amount})
+    # Added by hand, e.g. marked as missing while cooking; they belong to one shopping week.
+    for extra in state.get('extras', []):
+        if extra['week'] == week:
+            uid = sha256(f"{week}|extra|{extra['id']}".encode()).hexdigest()[:24]
+            result.append({'uid': uid, 'summary': extra['text'], 'completed': uid in state['completed'],
+                           'extra': extra['id']})
     return result
 
 
@@ -282,8 +294,9 @@ def mutate(state, operation, payload, today, meals_per_day=1):
             if type(minutes) is not int or not 1 <= minutes <= 1440:
                 raise ValueError('Zubereitungsdauer muss zwischen 1 und 1440 Minuten liegen')
             recipe['minutes'] = minutes
-        if result['recipes'].get(rid, {}).get('favorite'):
-            recipe['favorite'] = True
+        for kept in ('favorite', 'note', 'rating', 'cooked_count', 'last_cooked'):
+            if result['recipes'].get(rid, {}).get(kept):
+                recipe[kept] = result['recipes'][rid][kept]
         apply_tags(recipe, payload, result['recipes'].get(rid))
         result['recipes'][recipe['id']] = recipe
     elif operation == 'set_nutrition':
@@ -421,6 +434,45 @@ def mutate(state, operation, payload, today, meals_per_day=1):
             if unit not in UNITS:
                 raise ValueError('Unbekannte Einheit')
             amounts[key] = {'quantity': str(number(payload['quantity'])), 'unit': unit}
+    elif operation == 'add_extra':
+        extra_id, label = payload.get('id'), text(payload.get('text'))
+        if not isinstance(extra_id, str) or not re.fullmatch(r'[0-9a-f]{32}', extra_id):
+            raise ValueError('Ungültige Kennung')
+        week = result['shopping_week'] or monday(today)
+        # Old weeks are gone from the list anyway; keep the stored list short.
+        result['extras'] = [e for e in result['extras'] if e['week'] >= monday((day(today) - timedelta(days=56)).isoformat())
+                            and e['id'] != extra_id]
+        if sum(1 for e in result['extras'] if e['week'] == week) >= 100:
+            raise ValueError('Höchstens 100 zusätzliche Einträge pro Woche')
+        result['extras'].append({'id': extra_id, 'text': label, 'week': week})
+    elif operation == 'remove_extra':
+        before = len(result['extras'])
+        result['extras'] = [e for e in result['extras'] if e['id'] != payload.get('id')]
+        if len(result['extras']) == before:
+            raise ValueError('Eintrag existiert nicht mehr')
+    elif operation == 'recipe_feedback':
+        recipe = result['recipes'].get(payload.get('id'))
+        if recipe is None:
+            raise ValueError('Rezept existiert nicht mehr')
+        if 'note' in payload:
+            note = payload['note']
+            if not isinstance(note, str) or len(note) > 2000:
+                raise ValueError('Notiz ist zu lang')
+            recipe.pop('note', None)
+            if note.strip():
+                recipe['note'] = note.strip()
+        if 'rating' in payload:
+            rating = payload['rating']
+            if rating is not None and (type(rating) is not int or not 1 <= rating <= 5):
+                raise ValueError('Bewertung von 1 bis 5 Sternen')
+            recipe.pop('rating', None)
+            if rating:
+                recipe['rating'] = rating
+        if 'image' in payload:
+            recipe['image'] = validate_image(payload['image'])
+        if payload.get('cooked') is True:
+            recipe['cooked_count'] = recipe.get('cooked_count', 0) + 1
+            recipe['last_cooked'] = today
     elif operation == 'complete':
         uid = payload['uid']
         if uid not in {i['uid'] for i in shopping(result, today)}:
