@@ -26,12 +26,56 @@ const assert = require('node:assert/strict');
  await page.waitForFunction(()=>customElements.get('essensplan-card'));
  await page.evaluate(()=>{
   window.state={today:'2026-10-15',revision:0,completed:[],shopping_week:'2026-10-12',shopping:[{uid:'s1',summary:'500 g Hähnchen',completed:false}],
-   recipes:{r1:{id:'r1',name:'Hähnchen-Curry <sicher>',servings:'4',image:'',ingredients:[{quantity:'500',unit:'g',name:'Hähnchen'}],steps:['Hähnchen würfeln.','Mit Kokosmilch garen.']}},plan:{'2026-10-15':{recipe_id:'r1',servings:'2'}}};
+   recipes:{r1:{id:'r1',name:'Hähnchen-Curry <sicher>',servings:'4',image:'',ingredients:[{quantity:'500',unit:'g',name:'Hähnchen'}],steps:['Hähnchen würfeln.','Mit Kokosmilch 10-12 Minuten garen.']}},plan:{'2026-10-15':{recipe_id:'r1',servings:'2'}}};
   window.calls=[];
   window.pushes=[];
+  // Cooking sessions as Home Assistant keeps them; every change is pushed to the subscribers.
+  window.cookPushes=[];
+  window.cooking={sessions:{},timers:{},active:null};
+  let cookSeq=0;
+  const cookSnap=()=>({...structuredClone(cooking),now:new Date().toISOString()});
+  window.cookPush=()=>cookPushes.forEach(p=>p(cookSnap()));
+  const cookAct=(action,p)=>{
+   const s=cooking.sessions[p.session_id];let ref=p.session_id;
+   if(action==='start'){
+    let same=Object.values(cooking.sessions).find(x=>x.recipe_id===p.recipe_id&&x.date===(p.date??null)&&x.slot===(p.slot??null));
+    if(!same){same={id:'s'+(++cookSeq),recipe_id:p.recipe_id,date:p.date??null,slot:p.slot??null,portions:String(p.portions??state.recipes[p.recipe_id].servings),
+     step:0,checked:[],missing:{},overrides:{},started:new Date(Date.now()+cookSeq).toISOString()};cooking.sessions[same.id]=same;}
+    same.updated=new Date().toISOString();cooking.active=same.id;ref=same.id;
+   } else if(action==='update'){
+    if(!s) throw Error('Diese Kochsitzung ist beendet.');
+    for(const k of ['step','checked','overrides']) if(k in p) s[k]=structuredClone(p[k]);
+    if('portions' in p) s.portions=String(p.portions);
+    s.updated=new Date().toISOString();
+   } else if(action==='end'){
+    delete cooking.sessions[p.session_id];
+    for(const [id,t] of Object.entries(cooking.timers)) if(t.session_id===p.session_id) delete cooking.timers[id];
+    ref=null;
+   } else if(action==='missing'){
+    const r=state.recipes[s.recipe_id],i=r.ingredients[p.index];
+    if(p.missing){const id='x'+(++cookSeq);s.missing[p.index]=id;
+     state.shopping.push({uid:'u'+id,summary:`${Number(i.quantity)*Number(s.portions)/Number(r.servings)} ${i.unit} ${i.name}`,completed:false,extra:id});}
+    else {const id=s.missing[p.index];delete s.missing[p.index];state.shopping=state.shopping.filter(x=>x.extra!==id);}
+   } else if(action==='timer_start'){
+    if(window.rejectTimer) throw Error('Höchstens 10 Timer gleichzeitig');
+    ref='t'+(++cookSeq);
+    cooking.timers[ref]={id:ref,session_id:p.session_id??null,label:p.label,seconds:p.seconds,state:'running',
+     ends_at:new Date(Date.now()+p.seconds*1000).toISOString(),remaining:null,step:p.step??null};
+   } else {
+    const t=cooking.timers[p.timer_id];ref=p.timer_id;
+    if(action==='timer_cancel') delete cooking.timers[p.timer_id];
+    if(action==='timer_pause') Object.assign(t,{state:'paused',remaining:Math.round((Date.parse(t.ends_at)-Date.now())/1000),ends_at:null});
+    if(action==='timer_resume') Object.assign(t,{state:'running',ends_at:new Date(Date.now()+t.remaining*1000).toISOString(),remaining:null});
+   }
+   setTimeout(cookPush,0);
+   return {...cookSnap(),ref};
+  };
   window.hass={states:{},connection:{subscribeMessage:async(callback,message)=>{
+   if(message.type==='essensplan/cook_subscribe'){cookPushes.push(callback);setTimeout(()=>callback(cookSnap()),0);
+    return ()=>{cookPushes.splice(cookPushes.indexOf(callback),1);};}
    pushes.push({callback,message});return ()=>{pushes.splice(pushes.findIndex(p=>p.callback===callback),1);};}},
   callWS:async cmd=>{calls.push(cmd);
+  if(cmd.type==='essensplan/cook') return cookAct(cmd.action,cmd.payload);
   if(cmd.type==='essensplan/ingredients') return {revision:state.revision,ingredient_list:structuredClone(state.ingredient_list||[])};
   if(cmd.type==='essensplan/barcode_lookup' && cmd.barcode==='4000000000013') throw Error('Produkt nicht gefunden.');
   if(cmd.type==='essensplan/product_contribute') return {product:{barcode:cmd.product.barcode,name:`${cmd.product.name} · ${cmd.product.brand}`,basis:'100g'},
@@ -62,6 +106,10 @@ const assert = require('node:assert/strict');
     item.amount={quantity:p.quantity,unit:p.unit};item.summary=p.quantity+' '+p.unit+' '+item.ingredient;
    }
    if(cmd.operation==='complete'){state.shopping.find(i=>i.uid===cmd.payload.uid).completed=cmd.payload.completed;}
+   if(cmd.operation==='recipe_feedback'){
+    const r=state.recipes[cmd.payload.id];
+    for(const k of ['note','rating','image']) if(k in cmd.payload) r[k]=cmd.payload[k];
+   }
    if(cmd.operation==='mark_cooked'){
     const p=cmd.payload, meals=state.plan[p.date];
     (Array.isArray(meals)?meals[p.slot]:meals).cooked=p.cooked;
@@ -105,7 +153,7 @@ const assert = require('node:assert/strict');
  assert.equal(await card.locator('h2').innerText(),'Hähnchen-Curry <sicher>');
  assert.match(await card.locator('ul').innerText(),/250 g Hähnchen/);
  // Portion change in the detail view and the step-by-step cooking mode; the plan stays untouched.
- const changesBefore=await page.evaluate(()=>calls.filter(c=>c.type==='essensplan/change').length);
+ const changesBefore=await page.evaluate(()=>calls.filter(c=>c.type==='essensplan/change'&&!['recipe_feedback','mark_cooked'].includes(c.operation)).length);
  await card.locator('[data-portion="1"]').click();
  assert.match(await card.locator('.portions output').innerText(),/3 Portionen/);
  assert.match(await card.locator('ul.ingredients').innerText(),/375 g Hähnchen/);
@@ -137,23 +185,147 @@ const assert = require('node:assert/strict');
  await cook.locator('[data-cook-step="1"]').click();
  assert.match(await cook.locator('.cook-kicker').innerText(),/Schritt 1 von 2/i);
  assert.match(await cook.locator('.cook-step').innerText(),/Hähnchen würfeln/);
- assert.match(await cook.locator('.cook-body > .cook-list').innerText(),/375 g Hähnchen/);
+ assert.match(await cook.locator('.cook-side > .cook-list').innerText(),/375 g Hähnchen/);
  await cook.locator('[data-portion="1"]').click();
- assert.match(await cook.locator('.cook-body > .cook-list').innerText(),/500 g Hähnchen/);
+ assert.match(await cook.locator('.cook-side > .cook-list').innerText(),/500 g Hähnchen/);
  await page.evaluate(()=>pushes[0].callback({revision:++state.revision,today:state.today}));
  await page.waitForTimeout(100);
  assert.equal(await cook.count(),1,'background refresh keeps the cooking mode open');
  await cook.locator('[data-cook-step="1"]').click();
- assert.match(await cook.locator('[data-cook-finish]').innerText(),/als gekocht markieren/);
+ assert.match(await cook.locator('[data-cook-finish]').innerText(),/Fertig/);
  await cook.locator('[data-cook-step="-1"]').click();
  assert.match(await cook.locator('.cook-kicker').innerText(),/Schritt 1 von 2/i);
  assert.ok(await page.evaluate(()=>wakeRequests)>=1,'screen stays awake while cooking');
+ // The session lives in Home Assistant: step, ticks and portions are stored there.
+ const session=await page.evaluate(()=>Object.values(cooking.sessions));
+ assert.equal(session.length,1);
+ assert.deepEqual([session[0].step,session[0].checked,session[0].portions,session[0].date,session[0].slot],[1,[0],'4','2026-10-15',0]);
+ // Another device (or Assist) moves on: the open cooking mode follows the push.
+ await page.evaluate(()=>{Object.values(cooking.sessions)[0].step=2;cookPush();});
+ await cook.locator('.cook-kicker',{hasText:'Schritt 2 von 2'}).waitFor();
+ await page.evaluate(()=>{Object.values(cooking.sessions)[0].step=1;cookPush();});
+ await cook.locator('.cook-kicker',{hasText:'Schritt 1 von 2'}).waitFor();
  await cook.locator('[data-cook-close]').click();
  await cook.waitFor({state:'detached'});
  assert.match(await card.locator('.portions output').innerText(),/4 Portionen/);
+ // Closing only pauses: a banner offers to continue, with the same step.
+ const banner=card.locator('[data-cook-banner]');
+ assert.match(await banner.innerText(),/Weiter kochen: Hähnchen-Curry <sicher>[\s\S]*Schritt 1 von 2/);
+ await banner.locator('[data-cook-resume]').click();
+ await cook.waitFor();
+ assert.match(await cook.locator('.cook-kicker').innerText(),/Schritt 1 von 2/i);
+ // Missing ingredients go on the shopping list with the amount for these portions.
+ await cook.locator('[data-cook-step="-1"]').click();
+ await cook.locator('[data-miss="0"]').click();
+ await cook.locator('[data-miss="0"][aria-pressed=true]').waitFor();
+ assert.match(await cook.locator('[data-miss="0"]').innerText(),/Auf der Liste/);
+ assert(await page.evaluate(()=>state.shopping.some(i=>i.summary==='500 g Hähnchen'&&i.extra)));
+ await cook.locator('[data-miss="0"]').click();
+ await cook.locator('[data-miss="0"][aria-pressed=false]').waitFor();
+ // Timers named in a step start with one tap, run in Home Assistant and ring in the cooking mode.
+ await cook.locator('[data-cook-step="1"]').click();
+ await cook.locator('[data-cook-step="1"]').click();
+ assert.deepEqual(await cook.locator('[data-start]').allInnerTexts(),['⏱ 10 Min. starten']);
+ await cook.locator('[data-start="600"]').click();
+ const timer=cook.locator('.timer').first();
+ await timer.waitFor();
+ assert.match(await timer.innerText(),/Schritt 2: 10 Min\.\s*(9:5\d|10:00)/);
+ assert.equal(await cook.locator('[data-start]').count(),0,'a running step timer is not offered again');
+ const call=await page.evaluate(()=>calls.findLast(c=>c.action==='timer_start').payload);
+ assert.equal(call.seconds,600);assert.equal(call.step,2);
+ await timer.locator('[data-timer="timer_pause"]').click();
+ await cook.locator('.timer.paused').waitFor();
+ await cook.locator('.timer [data-timer="timer_resume"]').click();
+ await cook.locator('.timer.running').waitFor();
+ // An own timer from the header; errors from Home Assistant show in the dialog.
+ await cook.locator('[data-add-timer]').click();
+ const timerBox=cook.locator('dialog.amount-edit');
+ await timerBox.locator('#timer-minutes').fill('0');
+ await timerBox.locator('[type=submit]').click();
+ assert.match(await timerBox.locator('.amount-error').innerText(),/0,1 bis 1440/);
+ await timerBox.locator('#timer-minutes').fill('1,5');
+ await timerBox.locator('#timer-label').fill('Nudeln');
+ await timerBox.locator('[type=submit]').click();
+ await timerBox.waitFor({state:'detached'});
+ assert.equal(await cook.locator('.timer').count(),2);
+ assert.equal(await page.evaluate(()=>calls.findLast(c=>c.action==='timer_start').payload.seconds),90);
+ // Ringing: red timer, beep, one tap turns it off.
+ await page.evaluate(()=>{const t=Object.values(cooking.timers).find(x=>x.label==='Nudeln');t.state='ringing';cookPush();});
+ const ringing=cook.locator('.timer.ringing');
+ await ringing.waitFor();
+ assert.match(await ringing.innerText(),/Nudeln\s*Fertig!/);
+ assert(await page.evaluate(()=>Boolean(card._beep)),'a ringing timer beeps while cooking');
+ await ringing.locator('[data-timer="timer_cancel"]').click();
+ await ringing.waitFor({state:'detached'});
+ assert(await page.evaluate(()=>!card._beep));
+ // Finish: rating and a note for next time, cooked in the plan, the session ends with its timers.
+ await cook.locator('[data-cook-finish]').click();
+ const finish=cook.locator('dialog.finish');
+ await finish.waitFor();
+ await finish.locator('.stars label').nth(3).click();
+ await finish.locator('#finish-note').fill('Weniger Salz');
+ assert(await finish.locator('#finish-cooked').isChecked());
+ assert.match(await finish.innerText(),/2 Portionen übrig – Reste einplanen/);
+ await finish.locator('#finish-leftovers').uncheck();
+ await finish.locator('[type=submit]').click();
+ await cook.waitFor({state:'detached'});
+ const feedback=await page.evaluate(()=>calls.findLast(c=>c.operation==='recipe_feedback').payload);
+ assert.deepEqual(feedback,{id:'r1',note:'Weniger Salz',cooked:true,rating:4});
+ assert(await page.evaluate(()=>state.plan['2026-10-15'].cooked===true && !Object.keys(cooking.sessions).length && !Object.keys(cooking.timers).length));
+ await card.locator('[data-cook-banner]').waitFor({state:'attached'});
+ assert.equal(await card.locator('[data-cook-resume]').count(),0);
+ // The note shows up the next time, on the first page.
+ await card.locator('[data-cook]').click();
+ await cook.waitFor();
+ assert.match(await cook.locator('.cook-note').innerText(),/Notiz vom letzten Mal: Weniger Salz/);
+ // Several dishes at once: a second one from the search, then switch between them.
+ await page.evaluate(()=>{state.recipes.reis={id:'reis',name:'Reis',servings:'2',image:'',steps:['Für den Reis:','200 g Reis 12 Minuten kochen.'],
+  ingredients:[{name:'Für den Reis:',quantity:null,unit:''},{name:'Reis',quantity:'200',unit:'g'}]};state.revision++;return card.load();});
+ await cook.locator('[data-add-dish]').click();
+ const dishBox=cook.locator('dialog.amount-edit');
+ await dishBox.locator('#dish-search').fill('rei');
+ await dishBox.locator('[data-pick="reis"]').click();
+ await dishBox.waitFor({state:'detached'});
+ assert.match(await cook.locator('.cook-head strong').innerText(),/^Reis$/);
+ assert.deepEqual((await cook.locator('.cook-dishes button').allInnerTexts()).map(x=>x.replace(/\s+/g,' ')),['Hähnchen-Curry <sicher> Vorb.','Reis Vorb.']);
+ // Sections head the list; the step counts only real steps and names its section; amounts follow the portions.
+ assert.match(await cook.locator('.cook-list.prep').innerText(),/FÜR DEN REIS[\s\S]*200 g Reis/i);
+ await cook.locator('[data-portion="1"]').click();
+ await cook.locator('[data-cook-step="1"]').click();
+ assert.match(await cook.locator('.cook-kicker').innerText(),/Für den Reis · Schritt 1 von 1/i);
+ assert.equal(await cook.locator('.cook-step mark.scaled').innerText(),'300 g');
+ assert.equal(await page.evaluate(()=>Object.values(cooking.sessions).find(s=>s.recipe_id==='reis').step),2);
+ await cook.locator('[data-dish]').first().click();
+ assert.match(await cook.locator('.cook-head strong').innerText(),/Hähnchen-Curry/);
+ // Larger text for reading from a distance, remembered on this device.
+ await cook.locator('[data-size]').click();
+ assert.equal(await cook.getAttribute('data-size'),'gross');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('essensplan-cook-size')),'gross');
+ await cook.locator('[data-size]').click();
+ await cook.locator('[data-size]').click();
+ assert.equal(await cook.getAttribute('data-size'),'normal');
+ // Finishing one dish switches to the other one that is still cooking.
+ await cook.locator('[data-dish]').last().click();
+ await cook.locator('[data-cook-finish]').click();
+ await cook.locator('dialog.finish [type=submit]').click();
+ await cook.locator('.cook-head strong',{hasText:'Hähnchen-Curry'}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>Object.values(cooking.sessions).map(s=>s.recipe_id)),['r1']);
+ // Leftovers: finishing with more portions than planned opens the planning with the cooked amount.
+ await cook.locator('[data-cook-step="1"]').click();
+ await cook.locator('[data-cook-step="1"]').click();
+ await cook.locator('[data-cook-finish]').click();
+ await cook.locator('#finish-leftovers').check();
+ await cook.locator('dialog.finish [type=submit]').click();
+ const leftoverDialog=card.locator('dialog:not(.cook)');
+ await leftoverDialog.locator('#plan-leftover:not([hidden])').waitFor();
+ assert.equal(await leftoverDialog.locator('#plan-cook').inputValue(),'4');
+ assert.equal(await leftoverDialog.locator('#leftover-servings').inputValue(),'2');
+ await leftoverDialog.locator('[data-close], button:has-text("Abbrechen")').first().click();
+ await page.evaluate(()=>{delete state.recipes.reis;});
+ await page.evaluate(()=>{cooking.sessions={};cookPush();state.plan['2026-10-15'].cooked=false;delete state.recipes.r1.note;delete state.recipes.r1.rating;state.revision++;return card.load();});
  await card.locator('[data-portion="reset"]').click();
  assert.match(await card.locator('ul.ingredients').innerText(),/250 g Hähnchen/);
- assert.equal(await page.evaluate(()=>calls.filter(c=>c.type==='essensplan/change').length),changesBefore,'portions do not change the plan');
+ assert.equal(await page.evaluate(()=>calls.filter(c=>c.type==='essensplan/change'&&!['recipe_feedback','mark_cooked'].includes(c.operation)).length),changesBefore,'portions do not change the plan');
  assert.equal(await card.locator('nav [data-mode="today"]').getAttribute('aria-current'),'page');
  await card.locator('[data-back]').click();
  await card.locator('#today').waitFor();
@@ -487,10 +659,21 @@ const assert = require('node:assert/strict');
   state.plan['2026-10-15'].recipe_id==='r1'));
  await page.setViewportSize({width:375,height:812});
  await page.evaluate(()=>document.documentElement.style.cssText='--primary-text-color:#eee;--card-background-color:#242629;--secondary-text-color:#ccc;--primary-color:#385473');
+ // Warm design by default, dark like the HA theme; "design: ha" keeps the HA theme colors.
+ assert.equal(await card.getAttribute('data-design'),'warm');
+ await page.evaluate(()=>{card.dataset.design='ha';});
  await card.locator('[data-recipe="new"]').tap();
  assert(await dialog.locator('img').evaluate(img=>img.complete && img.naturalWidth > 0));
  assert(await dialog.evaluate(el=>el.getBoundingClientRect().width<innerWidth && getComputedStyle(el).color==='rgb(238, 238, 238)'));
  await page.keyboard.press('Escape');
+ await page.evaluate(()=>{card.dataset.design='warm';card.toggleAttribute('data-dark',true);});
+ await card.locator('[data-recipe="new"]').tap();
+ assert.equal(await dialog.evaluate(el=>getComputedStyle(el).color),'rgb(244, 236, 228)');
+ assert.equal(await dialog.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(37, 32, 28)');
+ await page.keyboard.press('Escape');
+ await page.evaluate(()=>card.toggleAttribute('data-dark',false));
+ assert.equal(await page.evaluate(()=>{hass.themes={darkMode:true};card.hass=hass;return card.hasAttribute('data-dark');}),true);
+ await page.evaluate(()=>{hass.themes={darkMode:false};card.hass=hass;});
  await dialog.waitFor({state:'hidden'});
  await page.setViewportSize({width:1024,height:768});
  // Unsaved text survives a periodic/background fetch.

@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: '22'
       - run: python -m unittest discover -s tests -v
-      - run: node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs
+      - run: node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs tests/cook-unit.cjs
       - run: npm install --no-save --package-lock=false playwright@1.62.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/frontend.cjs
@@ -59,6 +59,14 @@ jobs:
         run: |
           python -m pip install --upgrade pip uv
           uv pip install --system "homeassistant==${{ matrix.homeassistant }}"
+          # The cooking test talks to Assist: install the conversation integration's pinned
+          # requirements of exactly this Home Assistant version, as Home Assistant would.
+          python - <<'PY' > conversation-requirements.txt
+          import json, os, homeassistant
+          path = os.path.join(os.path.dirname(homeassistant.__file__), 'components', 'conversation', 'manifest.json')
+          print('\n'.join(json.load(open(path))['requirements']))
+          PY
+          uv pip install --system -r conversation-requirements.txt
       - name: Laufzeittests
         run: |
           for test in tests/ha_runtime_*.py; do

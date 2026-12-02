@@ -1,5 +1,5 @@
 /* Recipe cards, recipe dialogs, images, screenshot import and the editor. Mixed into the card class. */
-import {esc, offsetDay, monday, labelDate, pretty, prepareRecipeImage} from './util.mjs?v=0.19.2';
+import {esc, offsetDay, monday, labelDate, pretty, prepareRecipeImage, ingredientListHTML, stepListHTML} from './util.mjs?v=0.20.0';
 
 export const recipesMethods = {
   recipeImage(r) {
@@ -71,8 +71,8 @@ export const recipesMethods = {
           `<button type="button" class="${o.category?'category':''}" data-tag-filter="${esc(o.key)}" aria-pressed="${active.has(o.key)}">${esc(o.label)} <small>${o.count}</small></button>`).join('')}</div>`:'';})()}
       <p id="recipe-match-count" class="muted" aria-live="polite"></p>
       <div class="recipe-grid">${Object.values(this.data.recipes).map(r=>`<article class="recipe-card" data-recipe-card="${esc(r.id)}">
-      <div class="recipe-media">${this.recipeImage(r)}<div class="bubbles">${bubble('schedule',r.id,`${r.name} einplanen`,calendar)}${bubble('recipe',r.id,`Rezeptdetails: ${r.name}`,book)}</div></div>
-      <div class="recipe-info"><h3>${esc(r.name)}</h3><small>${this.recipeMeta(r)}</small>${this.tagChipsHTML(r)}${this.nutritionHTML(r)}<div class="actions">${this.data.modules?.nutrition && r.ingredients.length?`<button data-amounts="${esc(r.id)}">Mengen &amp; Nährwerte</button>`: ''}<button data-favorite="${esc(r.id)}" aria-pressed="${Boolean(r.favorite)}">${r.favorite?'★ Favorit':'☆ Favorit'}</button><button data-edit="${esc(r.id)}">Bearbeiten</button><button class="danger" data-delete="${esc(r.id)}">Löschen</button></div></div></article>`).join('')}</div>
+      <div class="recipe-media">${this.recipeImage(r)}<button type="button" class="fav" data-favorite="${esc(r.id)}" aria-pressed="${Boolean(r.favorite)}" aria-label="${esc(r.name)} als Favorit${r.favorite?' entfernen':' markieren'}" title="Favorit">${r.favorite?'★':'☆'}</button><div class="bubbles">${bubble('schedule',r.id,`${r.name} einplanen`,calendar)}${bubble('recipe',r.id,`Rezeptdetails: ${r.name}`,book)}</div></div>
+      <div class="recipe-info"><h3>${esc(r.name)}</h3><small>${this.recipeMeta(r)}</small>${this.tagChipsHTML(r)}${this.nutritionHTML(r)}<div class="actions">${this.data.modules?.nutrition && r.ingredients.length?`<button data-amounts="${esc(r.id)}">Mengen &amp; Nährwerte</button>`: ''}<button data-edit="${esc(r.id)}">Bearbeiten</button><button class="danger" data-delete="${esc(r.id)}">Löschen</button></div></div></article>`).join('')}</div>
       ${Object.keys(this.data.recipes).length?'':'<p>Hier entsteht eure persönliche Rezeptsammlung. Bilder sind optional.</p>'}`;
   },
   openRecipeDialog(id, trigger, schedule = false, editMeal, openLeftover = false) {
@@ -91,7 +91,7 @@ export const recipesMethods = {
       <label for="plan-slot">Platz im Tagesplan</label><select id="plan-slot" ${editMeal?'disabled':''}></select>
       <label for="plan-servings">Portionen an diesem Platz</label><input required type="number" min="0.1" max="100" step="0.1" id="plan-servings" value="${esc(current?.servings || r.servings)}">
       <label for="plan-source">Mealprep</label><select id="plan-source"></select>
-      <div id="plan-cook-row"><label for="plan-cook">Insgesamt kochen (optional)</label><input type="number" min="0.1" max="100" step="0.1" id="plan-cook" value="${esc(current?.cook_servings ?? '')}" placeholder="Wie geplant">
+      <div id="plan-cook-row"><label for="plan-cook">Insgesamt kochen (optional)</label><input type="number" min="0.1" max="100" step="0.1" id="plan-cook" value="${esc(current?.cook_servings ?? this._cookPrefill ?? '')}" placeholder="Wie geplant">
       <p id="plan-spare" class="hint" aria-live="polite"></p>
       <button type="button" id="plan-add-leftover" hidden>Reste einplanen</button>
       <fieldset id="plan-leftover" hidden><legend>Reste einplanen</legend>
@@ -103,8 +103,9 @@ export const recipesMethods = {
       <label id="replace-meal" hidden><input type="checkbox"> Belegten Platz ersetzen</label>
       <p role="alert" id="dialog-error"></p><div class="actions"><button type="submit" class="primary">${current?'Speichern':'Einplanen'}</button><button type="button" data-close>Abbrechen</button></div></form>` :
       `<div class="recipe-media detail-cover">${this.recipeImage(r)}</div><h2 id="recipe-dialog-title">${esc(r.name)}</h2><p class="muted">${this.recipeMeta(r)}</p>${this.tagChipsHTML(r)}${this.nutritionHTML(r,true)}
-      <h3>Zutaten</h3><ul>${(r.ingredients.length ? r.ingredients.map(i=>`<li>${i.quantity == null ? esc(i.name) : `${pretty(Number(i.quantity))} ${esc(i.unit)} ${esc(i.name)}`}</li>`).join('') : '<li>Keine Zutaten eingetragen</li>')}</ul>
-      <h3>Zubereitung</h3>${r.steps.length ? '' : '<p>Keine Zubereitung eingetragen.</p>'}<ol>${r.steps.map(step=>`<li>${esc(step).replace(/\n/g,'<br>')}</li>`).join('')}</ol>
+      ${r.note?`<p class="cook-note">📝 <b>Notiz:</b> ${esc(r.note)}</p>`:''}
+      <h3>Zutaten</h3>${ingredientListHTML(r.ingredients, i=>i.quantity == null ? esc(i.name) : `${pretty(Number(i.quantity))} ${esc(i.unit)} ${esc(i.name)}`, '')}
+      <h3>Zubereitung</h3>${r.steps.length ? '' : '<p>Keine Zubereitung eingetragen.</p>'}${stepListHTML(r.steps)}
       <div class="actions"><button class="primary" data-plan>Einplanen</button>${this.data.modules?.nutrition && r.ingredients.length?'<button data-amounts-detail>Mengen &amp; Nährwerte</button>':''}<button data-close>Schließen</button></div>`;
     root.append(dialog);
     dialog.addEventListener('close',()=>{dialog.remove();if(trigger?.isConnected) trigger.focus();});
@@ -283,9 +284,9 @@ export const recipesMethods = {
       <div class="actions"><button type="button" id="choose-image">Bild auswählen</button><button type="button" id="remove-image" ${r.image?'':'hidden'}>Bild entfernen</button></div>
       <p class="hint" id="image-status" role="status">${r.image?'Rezeptbild gespeichert.':'Noch kein Bild ausgewählt.'}</p>
       <fieldset class="ingredients-field"><legend>Zutaten</legend>
-      <p class="hint">Menge und Einheit sind optional. Bei Dezimalmengen geht Komma oder Punkt.</p>
+      <p class="hint">Menge und Einheit sind optional. Bei Dezimalmengen geht Komma oder Punkt. Eine Zeile ohne Menge, die mit Doppelpunkt endet (z. B. „Für die Soße:“), wird zur Abschnittsüberschrift.</p>
       <div id="ingredients"></div><button type="button" id="add-ingredient">+ Zutat hinzufügen</button></fieldset>
-      <label for="steps">Zubereitung · ein Schritt pro Zeile</label><textarea id="steps">${esc(r.steps.join('\n'))}</textarea><div class="actions spacer"><button class="primary" type="submit">Rezept speichern</button><button type="button" id="cancel">Abbrechen</button></div></form>`;
+      <label for="steps">Zubereitung · ein Schritt pro Zeile; „Für die Soße:“ als eigene Zeile beginnt einen Abschnitt</label><textarea id="steps">${esc(r.steps.join('\n'))}</textarea><div class="actions spacer"><button class="primary" type="submit">Rezept speichern</button><button type="button" id="cancel">Abbrechen</button></div></form>`;
     const form=this.shadowRoot.querySelector('form');
     const field=key=>this.shadowRoot.querySelector(`#${key}`);
     this.bindTagSuggestions(field('tags'),field('tag-suggestions'));
@@ -401,7 +402,7 @@ export const recipesMethods = {
         choose.disabled=true;
         status.textContent='Screenshots werden lokal gelesen …';
         try {
-          ocr=await import('/essensplan_static/recipe-ocr.mjs?v=0.19.2');
+          ocr=await import('/essensplan_static/recipe-ocr.mjs?v=0.20.0');
           const result=await ocr.recognizeRecipe(selected,(page,progress)=>{
             if (active()) status.textContent=`Bild ${page} von ${selected.length} wird lokal gelesen … ${progress} %`;
           },controller.signal);

@@ -42,7 +42,28 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
   await page.waitForFunction(() => customElements.get('essensplan-card'));
   await page.evaluate(fixture => {
     window.state = fixture.state;
+    // Cooking session as Home Assistant keeps it, enough for the pictures.
+    window.cooking = {sessions: {}, timers: {}, active: null};
+    const cookResult = ref => ({...structuredClone(cooking), now: new Date().toISOString(), ref});
     window.hass = {states: {}, callWS: async cmd => {
+      if (cmd.type === 'essensplan/cook') {
+        const p = cmd.payload;
+        if (cmd.action === 'start') {
+          const id = 's' + Object.keys(cooking.sessions).length;
+          cooking.sessions[id] = {id, recipe_id: p.recipe_id, date: p.date ?? null, slot: p.slot ?? null, portions: String(p.portions ?? 4),
+            step: 0, checked: [], missing: {}, overrides: {}, started: new Date().toISOString(), updated: new Date().toISOString()};
+          return cookResult(id);
+        }
+        if (cmd.action === 'update') { Object.assign(cooking.sessions[p.session_id], p, p.portions != null ? {portions: String(p.portions)} : {}); return cookResult(p.session_id); }
+        if (cmd.action === 'missing') { cooking.sessions[p.session_id].missing[p.index] = 'x'; return cookResult(p.session_id); }
+        if (cmd.action === 'timer_start') {
+          const id = 't' + Object.keys(cooking.timers).length;
+          cooking.timers[id] = {id, session_id: p.session_id, label: p.label, seconds: p.seconds, state: 'running',
+            ends_at: new Date(Date.now() + p.seconds * 1000 - 47000).toISOString(), remaining: null, step: p.step ?? null};
+          return cookResult(id);
+        }
+        return cookResult(null);
+      }
       if (cmd.type === 'essensplan/get') return structuredClone(state);
       if (cmd.type === 'essensplan/ingredients') return {revision: state.revision, ingredient_list: fixture.ingredient_list};
       if (cmd.type === 'essensplan/nutrition_search') return cmd.queries.map(q => fixture.search[q] || []);
@@ -120,6 +141,52 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
   await shot('mengen-naehrwerte.png', dialog);
   await dialog.locator('[data-close]').click();
   await dialog.waitFor({state: 'detached'});
+
+  // Today: the planned dish as a large photo card.
+  await page.evaluate(() => { card._mode = 'today'; card.render(); });
+  await card.locator('#today').waitFor();
+  await page.waitForTimeout(300);
+  await shot('heute.png', card, 640, 10);
+
+  // Cooking mode: preparation with a missing ingredient, then a step with its timer, upright and on a tablet.
+  await page.evaluate(id => { card._mode = 'recipes'; card.render(); }, ids['Linsensuppe']);
+  await card.locator(`[data-recipe="${ids['Linsensuppe']}"]`).click();
+  await dialog.locator('[data-close]').last().click();
+  await page.evaluate(id => { card._recipeId = id; card._mode = 'detail'; card.render(); }, ids['Linsensuppe']);
+  await page.setViewportSize({width: 430, height: 900});
+  await card.locator('[data-cook]').click();
+  const cook = card.locator('dialog.cook');
+  await cook.waitFor();
+  await cook.locator('[data-tick="0"]').check();
+  await cook.locator('[data-tick="1"]').check();
+  await cook.locator('[data-miss="3"]').click();
+  await page.waitForTimeout(300);
+  await page.screenshot({path: path.join(outDir, 'kochmodus-zutaten.png')});
+  console.log('kochmodus-zutaten.png');
+  await cook.locator('[data-cook-step="1"]').click();
+  await cook.locator('[data-cook-step="1"]').click();
+  await cook.locator('[data-cook-step="1"]').click();
+  await cook.locator('[data-start]').first().click();
+  await page.waitForTimeout(300);
+  await page.screenshot({path: path.join(outDir, 'kochmodus-schritt.png')});
+  console.log('kochmodus-schritt.png');
+  await page.setViewportSize({width: 1180, height: 760});
+  await page.waitForTimeout(300);
+  await page.screenshot({path: path.join(outDir, 'kochmodus-tablet.png')});
+  console.log('kochmodus-tablet.png');
+  await cook.locator('[data-cook-close]').click();
+  await page.evaluate(() => { cooking.sessions = {}; cooking.timers = {}; card._cook = {...cooking}; card._recipeId = undefined; });
+  await page.setViewportSize({width: 760, height: 980});
+
+  // Dark theme: the same warm look at night.
+  await page.evaluate(() => {
+    document.body.style.background = '#111';
+    card.toggleAttribute('data-dark', true); card._mode = 'week'; card.render();
+  });
+  await card.locator('.day').first().waitFor();
+  await page.waitForTimeout(300);
+  await shot('dunkel.png', card, 620, 10);
+  await page.evaluate(() => { document.body.style.background = ''; card.toggleAttribute('data-dark', false); card._mode = 'recipes'; card.render(); });
 
   // Local screenshot import review.
   const pageImage = async lines => ({name: 'rezept.png', mimeType: 'image/png', buffer: Buffer.from(await page.evaluate(lines => {

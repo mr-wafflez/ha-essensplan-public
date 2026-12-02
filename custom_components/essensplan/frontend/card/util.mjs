@@ -45,3 +45,39 @@ export async function prepareRecipeImage(file, maxMB = 20) {
     },'image/jpeg',0.85));
   } finally { URL.revokeObjectURL(source); }
 }
+
+// "Für die Soße:" — a short line ending with a colon heads a section (same rule as cooking.is_section).
+export const isSection = text => { const t = String(text || '').trim(); return t.endsWith(':') && !t.includes('\n') && t.length > 1 && t.length <= 60; };
+export const isIngredientSection = i => i.quantity == null && String(i.name || '').trim().endsWith(':');
+
+// Amounts in a step text follow the chosen portions: "500 g Hackfleisch" -> "250 g Hackfleisch".
+// Only amounts with a kitchen unit change; times, temperatures and counts stay as written.
+const STEP_AMOUNT = /(\d+(?:[.,]\d+)?)(\s*)(kg|g|ml|l|EL|TL|Esslöffel|Teelöffel|Becher|Dosen?|Prisen?)(?![\p{L}])/giu;
+export function scaleStepText(step, factor) {
+  const text = String(step || '');
+  if (!Number.isFinite(factor) || Math.abs(factor - 1) < 0.001) return esc(text).replace(/\n/g, '<br>');
+  let html = '', last = 0;
+  for (const match of text.matchAll(STEP_AMOUNT)) {
+    const value = Number(match[1].replace(',', '.')) * factor;
+    const shown = pretty(Number(value.toFixed(value < 10 ? 2 : 0)));
+    html += esc(text.slice(last, match.index)) + `<mark class="scaled" title="Im Rezept: ${esc(match[0])}">${shown}${esc(match[2])}${esc(match[3])}</mark>`;
+    last = match.index + match[0].length;
+  }
+  return (html + esc(text.slice(last))).replace(/\n/g, '<br>');
+}
+
+// Lists with section headings; step numbers count only real steps.
+export function ingredientListHTML(items, line, cls = 'ingredients') {
+  if (!items.length) return `<ul class="${cls}"><li>Keine Zutaten eingetragen</li></ul>`;
+  return `<ul class="${cls}">${items.map((i, idx) => isIngredientSection(i)
+    ? `<li class="section" role="presentation"><h4>${esc(i.name.trim().slice(0, -1))}</h4></li>` : `<li>${line(i, idx)}</li>`).join('')}</ul>`;
+}
+export function stepListHTML(steps, render = s => esc(s).replace(/\n/g, '<br>')) {
+  let html = '', open = false, number = 0;
+  for (const step of steps) {
+    if (isSection(step)) { if (open) html += '</ol>'; html += `<h4 class="step-section">${esc(step.trim().slice(0, -1))}</h4>`; open = false; continue; }
+    if (!open) { html += `<ol start="${number + 1}">`; open = true; }
+    number++; html += `<li>${render(step)}</li>`;
+  }
+  return html + (open ? '</ol>' : '');
+}

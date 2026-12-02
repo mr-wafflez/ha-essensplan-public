@@ -12,7 +12,11 @@
           "sync_target": "Target shopping list",
           "off_user": "Open Food Facts user name (to contribute products)",
           "off_password": "Open Food Facts password (leave empty to keep)",
-          "off_staging": "Use the Open Food Facts test server"
+          "off_staging": "Use the Open Food Facts test server",
+          "cook_notify": "Notify when a kitchen timer finishes"
+        },
+        "data_description": {
+          "cook_notify": "Optional. Without a choice the timer only rings in the open cooking mode. The event essensplan_timer_finished is fired for your own automations."
         }
       }
     },
