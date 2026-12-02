@@ -140,6 +140,7 @@ async def verify(component):
         assert (await say('nächster Schritt')).startswith('Für die Soße, Schritt 2 von 2: Hackfleisch anbraten')
         assert planner.kitchen.state['sessions'][sid]['step'] == 3
         assert await say('wie viel Hackfleisch brauche ich') == 'Du brauchst 250 g Hackfleisch.'
+        assert await say('wie viel Zwiebel brauche ich') == 'Für Zwiebel steht im Rezept keine Menge.'
         assert await say('Schritt Timer starten') == 'Timer für 10 Min. läuft.'
         assert 'Schritt 2: 10 Min.' in [t['label'] for t in planner.kitchen.state['timers'].values()]
         assert await say('Kochtimer zwanzig Minuten') == 'Kochtimer für 20 Min. läuft.'

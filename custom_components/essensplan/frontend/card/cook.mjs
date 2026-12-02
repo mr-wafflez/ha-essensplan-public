@@ -1,5 +1,5 @@
 /* Cooking mode: one session in Home Assistant, shared by every open card and by Assist. Mixed into the card class. */
-import {esc, pretty, prepareRecipeImage, isSection, isIngredientSection, scaleStepText} from './util.mjs?v=0.20.0';
+import {esc, pretty, prepareRecipeImage, isSection, isIngredientSection, scaleStepText} from './util.mjs?v=0.20.1';
 
 // Same rules as cooking.step_timers in Python: lower bound of a range, no duplicates.
 const STEP_TIME = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|bis)\s*(\d+(?:[.,]\d+)?))?\s*(Sekunden|Sek\.?|Minuten|Minute|Min\.?|Stunden|Stunde|Std\.?)(?![a-zäöü])/gi;
