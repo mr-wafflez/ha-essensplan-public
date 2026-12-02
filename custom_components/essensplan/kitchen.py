@@ -215,6 +215,9 @@ class Kitchen:
             index = find_ingredient(recipe, slots.get('zutat'))
             if index is None:
                 return f"{slots.get('zutat', 'Diese Zutat')} kommt in diesem Rezept nicht vor."
+            item = recipe['ingredients'][index]
+            if item['quantity'] is None and str(index) not in session.get('overrides', {}):
+                return f"Für {item['name']} steht im Rezept keine Menge."
             return f'Du brauchst {scaled_amount(recipe, session, index)}.'
         if kind == 'step_timer':
             timers = step_timers(recipe['steps'][step - 1]) if step else []

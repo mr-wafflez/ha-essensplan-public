@@ -23,13 +23,11 @@ testweise zu parken; was fertig ist, kommt hierher.
 
 ## Einspielen auf der Home-Assistant-Installation des Maintainers
 
-- Nach einer Änderung das geprüfte Paket in der bestehenden Installation einspielen
-  (Marketplace, vom Arbeitsbranch oder vom Release) und die Funktion dort prüfen.
-- Vorher die Konfiguration und die Essensplan-Daten sichern und die Sicherung prüfen.
-  Die HA-Konfiguration vor einem erforderlichen Neustart validieren.
-- Danach den geladenen Integrationseintrag, die ausgelieferte Frontend-Version und die
-  Erhaltung von Plänen, Einstellungen und Einkaufsdaten prüfen. Ist ein Schritt
-  blockiert, klar sagen, was installiert wurde und was nicht geprüft werden konnte.
+- Neue Versionen spielt der Maintainer selbst ein. Nicht auf dieser Installation
+  installieren, keine Sicherungen anlegen und keinen Neustart auslösen, außer es wird
+  ausdrücklich darum gebeten.
+- Datenänderungen über die Integration (z. B. Rezepte, Mengen, Tags) nur nach Absprache
+  und erst, wenn die dafür nötige Version dort läuft.
 
 ## Was nicht ins Repository gehört
 

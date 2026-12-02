@@ -372,6 +372,15 @@ class ModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             model.mutate(self.state, 'set_tags', {'items': [{'id': a, 'tags': []}, {'id': 'weg', 'tags': []}]}, TODAY)
         self.assertEqual(self.state['recipes'][a]['tags'], ['alt'])
+        # The same bulk change can set or remove the preparation time.
+        self.change('set_tags', {'items': [{'id': a, 'minutes': 25}, {'id': b, 'minutes': 40}]})
+        self.assertEqual((self.state['recipes'][a]['minutes'], self.state['recipes'][a]['tags']), (25, ['alt']))
+        self.change('set_tags', {'items': [{'id': a, 'minutes': None}]})
+        self.assertNotIn('minutes', self.state['recipes'][a])
+        for bad in (0, 1441, '20', 2.5):
+            with self.assertRaises(ValueError):
+                model.mutate(self.state, 'set_tags', {'items': [{'id': b, 'minutes': bad}]}, TODAY)
+        self.assertEqual(self.state['recipes'][b]['minutes'], 40)
 
     def test_automatic_tags_vegetarian_and_quick(self):
         def tags(*names, minutes=None, ingredients=None, codes=None):

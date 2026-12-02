@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.20.1
+
+- Assist: „Wie viel … brauche ich?“ sagt bei einer Zutat ohne Mengenangabe jetzt „Für … steht im Rezept keine Menge.“ statt nur den Namen.
+- Die Sammeländerung `set_tags` kann zusätzlich die Zubereitungsdauer (`minutes`) vieler Rezepte auf einmal setzen oder entfernen.
+
 ## 0.20.0
 
 - **Kochmodus in Home Assistant:** Schritt, Häkchen, Portionen und eigene Mengen liegen in Home Assistant. Nach einem Neuladen geht es an derselben Stelle weiter, und alle Geräte zeigen denselben Schritt. **✕** pausiert nur; **Weiter kochen** in der Karte führt zurück.

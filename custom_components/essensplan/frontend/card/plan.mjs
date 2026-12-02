@@ -1,5 +1,5 @@
 /* Today, week plan, slot actions and recipe detail. Mixed into the card class. */
-import {esc, offsetDay, labelDate, pretty, ingredientListHTML, stepListHTML, scaleStepText, isIngredientSection} from './util.mjs?v=0.20.0';
+import {esc, offsetDay, labelDate, pretty, ingredientListHTML, stepListHTML, scaleStepText, isIngredientSection} from './util.mjs?v=0.20.1';
 
 export const planMethods = {
   todayHTML() {

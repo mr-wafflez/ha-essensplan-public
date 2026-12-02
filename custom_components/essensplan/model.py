@@ -337,6 +337,14 @@ def mutate(state, operation, payload, today, meals_per_day=1):
             if recipe is None:
                 raise ValueError('Rezept existiert nicht mehr')
             apply_tags(recipe, item, dict(recipe))
+            if 'minutes' in item:
+                # Optional in the same bulk change: the preparation time; null removes it.
+                minutes = item['minutes']
+                if minutes is not None and (type(minutes) is not int or not 1 <= minutes <= 1440):
+                    raise ValueError('Zubereitungsdauer muss zwischen 1 und 1440 Minuten liegen')
+                recipe.pop('minutes', None)
+                if minutes is not None:
+                    recipe['minutes'] = minutes
     elif operation == 'favorite':
         recipe = result['recipes'].get(payload['id'])
         if not recipe or type(payload.get('favorite')) is not bool:

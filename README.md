@@ -257,7 +257,7 @@ Mit dem Standard-Sprachassistenten von Home Assistant (auch über Sprach-Satelli
 |---|---|
 | „Nächster Schritt“, „Schritt zurück“ | blättert und liest den Schritt vor |
 | „Schritt wiederholen“, „Lies den Schritt vor“ | liest den aktuellen Schritt vor |
-| „Wie viel Hackfleisch brauche ich?“ | nennt die Menge für die gewählten Portionen |
+| „Wie viel Hackfleisch brauche ich?“ | nennt die Menge für die gewählten Portionen, oder dass das Rezept keine Menge angibt |
 | „Schritt-Timer starten“ | startet den Timer aus dem aktuellen Schritt |
 | „Kochtimer zehn Minuten“ | startet einen eigenen Timer |
 | „Wie lange noch?“ | nennt die Restzeit aller Timer |
