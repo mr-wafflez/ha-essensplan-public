@@ -243,6 +243,8 @@ def shopping(state, today):
                     continue
                 scale = Decimal(meal.get('cook_servings', meal['servings'])) / Decimal(recipe['servings'])
                 for item in recipe['ingredients']:
+                    if item['quantity'] is None and item['name'].strip().endswith(':'):
+                        continue  # a section heading such as "Für die Soße:"
                     name = unicodedata.normalize('NFKC', item['name']).casefold().strip()
                     if item['quantity'] is None:
                         unspecified.setdefault(name, item['name'])

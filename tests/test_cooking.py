@@ -117,6 +117,21 @@ class SessionTests(unittest.TestCase):
         self.assertIsNone(cooking.find_ingredient(recipe, 'Sahne'))
 
 
+class SectionTests(unittest.TestCase):
+    def test_sections_do_not_shop_count_or_cook(self):
+        self.assertTrue(cooking.is_section('Für die Soße:'))
+        self.assertFalse(cooking.is_section('Alles mischen: dann backen.'))
+        self.assertFalse(cooking.is_section(':'))
+        nutrition = sys.modules[f'{package.__name__}.nutrition']
+        self.assertTrue(nutrition.ignored_by_default('Für den Teig:'))
+        state = model.mutate(model.initial_state(), 'save_recipe', {'name': 'Lasagne', 'servings': 4, 'steps': ['Für die Soße:', 'Köcheln.'],
+            'ingredients': [{'name': 'Für die Soße:', 'quantity': '', 'unit': ''}, {'name': 'Tomaten', 'quantity': '400', 'unit': 'g'}]}, '2026-12-02')
+        rid = next(iter(state['recipes']))
+        state = model.mutate(state, 'set_meal', {'date': '2026-12-02', 'recipe_id': rid, 'servings': 4}, '2026-12-02')
+        self.assertEqual([i['summary'] for i in model.shopping(state, '2026-12-02')], ['400 g Tomaten'])
+        self.assertEqual(model.auto_tags(state['recipes'][rid], {}), ['vegetarisch'])
+
+
 class KitchenModelTests(unittest.TestCase):
     TODAY = '2026-12-02'
 

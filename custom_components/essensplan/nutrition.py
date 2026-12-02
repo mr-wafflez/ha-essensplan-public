@@ -293,6 +293,8 @@ def default_weights(name):
 
 
 def ignored_by_default(name):
+    if name.strip().endswith(':'):
+        return True  # section heading such as "Für die Soße:"
     words = key(_NOISE.sub(' ', name)).split()
     if not words:
         return False

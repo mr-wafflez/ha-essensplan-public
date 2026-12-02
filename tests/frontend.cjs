@@ -40,7 +40,7 @@ const assert = require('node:assert/strict');
    if(action==='start'){
     let same=Object.values(cooking.sessions).find(x=>x.recipe_id===p.recipe_id&&x.date===(p.date??null)&&x.slot===(p.slot??null));
     if(!same){same={id:'s'+(++cookSeq),recipe_id:p.recipe_id,date:p.date??null,slot:p.slot??null,portions:String(p.portions??state.recipes[p.recipe_id].servings),
-     step:0,checked:[],missing:{},overrides:{}};cooking.sessions[same.id]=same;}
+     step:0,checked:[],missing:{},overrides:{},started:new Date(Date.now()+cookSeq).toISOString()};cooking.sessions[same.id]=same;}
     same.updated=new Date().toISOString();cooking.active=same.id;ref=same.id;
    } else if(action==='update'){
     if(!s) throw Error('Diese Kochsitzung ist beendet.');
@@ -185,9 +185,9 @@ const assert = require('node:assert/strict');
  await cook.locator('[data-cook-step="1"]').click();
  assert.match(await cook.locator('.cook-kicker').innerText(),/Schritt 1 von 2/i);
  assert.match(await cook.locator('.cook-step').innerText(),/Hähnchen würfeln/);
- assert.match(await cook.locator('.cook-body > .cook-list').innerText(),/375 g Hähnchen/);
+ assert.match(await cook.locator('.cook-side > .cook-list').innerText(),/375 g Hähnchen/);
  await cook.locator('[data-portion="1"]').click();
- assert.match(await cook.locator('.cook-body > .cook-list').innerText(),/500 g Hähnchen/);
+ assert.match(await cook.locator('.cook-side > .cook-list').innerText(),/500 g Hähnchen/);
  await page.evaluate(()=>pushes[0].callback({revision:++state.revision,today:state.today}));
  await page.waitForTimeout(100);
  assert.equal(await cook.count(),1,'background refresh keeps the cooking mode open');
@@ -277,8 +277,50 @@ const assert = require('node:assert/strict');
  await card.locator('[data-cook]').click();
  await cook.waitFor();
  assert.match(await cook.locator('.cook-note').innerText(),/Notiz vom letzten Mal: Weniger Salz/);
- await cook.locator('[data-cook-close]').click();
- await cook.waitFor({state:'detached'});
+ // Several dishes at once: a second one from the search, then switch between them.
+ await page.evaluate(()=>{state.recipes.reis={id:'reis',name:'Reis',servings:'2',image:'',steps:['Für den Reis:','200 g Reis 12 Minuten kochen.'],
+  ingredients:[{name:'Für den Reis:',quantity:null,unit:''},{name:'Reis',quantity:'200',unit:'g'}]};state.revision++;return card.load();});
+ await cook.locator('[data-add-dish]').click();
+ const dishBox=cook.locator('dialog.amount-edit');
+ await dishBox.locator('#dish-search').fill('rei');
+ await dishBox.locator('[data-pick="reis"]').click();
+ await dishBox.waitFor({state:'detached'});
+ assert.match(await cook.locator('.cook-head strong').innerText(),/^Reis$/);
+ assert.deepEqual((await cook.locator('.cook-dishes button').allInnerTexts()).map(x=>x.replace(/\s+/g,' ')),['Hähnchen-Curry <sicher> Vorb.','Reis Vorb.']);
+ // Sections head the list; the step counts only real steps and names its section; amounts follow the portions.
+ assert.match(await cook.locator('.cook-list.prep').innerText(),/FÜR DEN REIS[\s\S]*200 g Reis/i);
+ await cook.locator('[data-portion="1"]').click();
+ await cook.locator('[data-cook-step="1"]').click();
+ assert.match(await cook.locator('.cook-kicker').innerText(),/Für den Reis · Schritt 1 von 1/i);
+ assert.equal(await cook.locator('.cook-step mark.scaled').innerText(),'300 g');
+ assert.equal(await page.evaluate(()=>Object.values(cooking.sessions).find(s=>s.recipe_id==='reis').step),2);
+ await cook.locator('[data-dish]').first().click();
+ assert.match(await cook.locator('.cook-head strong').innerText(),/Hähnchen-Curry/);
+ // Larger text for reading from a distance, remembered on this device.
+ await cook.locator('[data-size]').click();
+ assert.equal(await cook.getAttribute('data-size'),'gross');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('essensplan-cook-size')),'gross');
+ await cook.locator('[data-size]').click();
+ await cook.locator('[data-size]').click();
+ assert.equal(await cook.getAttribute('data-size'),'normal');
+ // Finishing one dish switches to the other one that is still cooking.
+ await cook.locator('[data-dish]').last().click();
+ await cook.locator('[data-cook-finish]').click();
+ await cook.locator('dialog.finish [type=submit]').click();
+ await cook.locator('.cook-head strong',{hasText:'Hähnchen-Curry'}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>Object.values(cooking.sessions).map(s=>s.recipe_id)),['r1']);
+ // Leftovers: finishing with more portions than planned opens the planning with the cooked amount.
+ await cook.locator('[data-cook-step="1"]').click();
+ await cook.locator('[data-cook-step="1"]').click();
+ await cook.locator('[data-cook-finish]').click();
+ await cook.locator('#finish-leftovers').check();
+ await cook.locator('dialog.finish [type=submit]').click();
+ const leftoverDialog=card.locator('dialog:not(.cook)');
+ await leftoverDialog.locator('#plan-leftover:not([hidden])').waitFor();
+ assert.equal(await leftoverDialog.locator('#plan-cook').inputValue(),'4');
+ assert.equal(await leftoverDialog.locator('#leftover-servings').inputValue(),'2');
+ await leftoverDialog.locator('[data-close], button:has-text("Abbrechen")').first().click();
+ await page.evaluate(()=>{delete state.recipes.reis;});
  await page.evaluate(()=>{cooking.sessions={};cookPush();state.plan['2026-10-15'].cooked=false;delete state.recipes.r1.note;delete state.recipes.r1.rating;state.revision++;return card.load();});
  await card.locator('[data-portion="reset"]').click();
  assert.match(await card.locator('ul.ingredients').innerText(),/250 g Hähnchen/);

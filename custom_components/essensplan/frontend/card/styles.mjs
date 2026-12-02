@@ -44,6 +44,15 @@ export const CARD_STYLES = `
       .stars label:has(~ label input:checked),.stars label:has(input:checked){color:#f5a623}.stars input:focus-visible+span{outline:2px solid var(--primary-color);outline-offset:2px}
       .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
       dialog.finish textarea{min-height:80px}
+      .cook-tool{border-radius:999px;padding:0 12px;min-width:44px}.cook-tool span{font-size:.75em}
+      .cook-dishes{display:flex;gap:6px;overflow-x:auto;padding:8px 16px 0}.cook-dishes button{white-space:nowrap;border-radius:999px;padding:6px 14px}.cook-dishes button[aria-current=true]{background:var(--primary-color);color:var(--text-primary-color,#fff)}.cook-dishes small{opacity:.75}
+      .dish-list{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}.dish-list button{text-align:left}
+      mark.scaled{background:color-mix(in srgb,var(--primary-color) 18%,transparent);color:inherit;border-radius:6px;padding:0 4px}
+      .cook-list li.section,ul.ingredients li.section{border:none;padding:14px 0 2px;list-style:none}.cook-list li.section h4,ul li.section h4,h4.step-section{margin:0;font-size:15px;text-transform:uppercase;letter-spacing:.05em;color:var(--primary-color)}
+      h4.step-section{margin:14px 0 4px}
+      dialog.cook{--cook-scale:1}dialog.cook[data-size=gross]{--cook-scale:1.25}dialog.cook[data-size=riesig]{--cook-scale:1.55}
+      dialog.cook .cook-step{font-size:calc(clamp(22px,3.4vw,34px) * var(--cook-scale))}dialog.cook .cook-list{font-size:calc(clamp(17px,2.2vw,21px) * var(--cook-scale))}
+      @media (min-width:900px) and (orientation:landscape){.cook-split{display:grid;grid-template-columns:minmax(0,3fr) minmax(260px,2fr);gap:32px;align-items:start}.cook-side{position:sticky;top:0;padding:14px 18px;border-radius:16px;background:var(--secondary-background-color,#8881)}.cook-side h3{margin-top:0}}
       .cook-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px max(16px,env(safe-area-inset-left)) 10px;border-bottom:1px solid var(--divider-color,#8883)}.cook-head>div{flex:1;min-width:0}.cook-head .portions{order:3;flex-basis:100%;justify-content:center}.cook-close{order:2}@media(min-width:620px){.cook-head .portions{order:0;flex-basis:auto}}.cook-head small{display:block;color:var(--secondary-text-color)}.cook-head strong{font-size:20px;overflow-wrap:anywhere}
       .cook-close{width:48px;padding:0;font-size:20px;border-radius:999px}
       .cook-progress{display:flex;gap:4px;padding:10px 16px 0}.cook-progress span{flex:1;height:5px;border-radius:9px;background:var(--divider-color,#8884)}.cook-progress .done{background:color-mix(in srgb,var(--primary-color) 55%,transparent)}.cook-progress .now{background:var(--primary-color)}

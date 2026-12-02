@@ -30,6 +30,12 @@ _STEP_TIME = re.compile(r'(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|bis)\s*(\d+(?:[.,]\d+)
                         r'(Sekunden|Sek\.?|Minuten|Minute|Min\.?|Stunden|Stunde|Std\.?)(?![a-zäöü])', re.I)
 
 
+def is_section(text):
+    """A short line ending with a colon, such as "Für die Soße:", heads a section of a recipe."""
+    text = (text or '').strip()
+    return text.endswith(':') and '\n' not in text and 1 < len(text) <= 60
+
+
 def initial_cooking():
     return {'sessions': {}, 'timers': {}, 'active': None}
 

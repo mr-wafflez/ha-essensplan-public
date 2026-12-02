@@ -418,7 +418,7 @@ Das Layout reagiert auf schmale Displays. Ein vollständiger Wochenplan oder lan
 
 ```sh
 python -m unittest discover -s tests -v
-node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs
+node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs tests/cook-unit.cjs
 node --check custom_components/essensplan/frontend/essensplan-card.js
 node --check custom_components/essensplan/frontend/card/*.mjs
 ```

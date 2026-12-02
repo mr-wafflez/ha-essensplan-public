@@ -1,5 +1,5 @@
 /* Cooking mode: one session in Home Assistant, shared by every open card and by Assist. Mixed into the card class. */
-import {esc, pretty, prepareRecipeImage} from './util.mjs?v=0.20.0';
+import {esc, pretty, prepareRecipeImage, isSection, isIngredientSection, scaleStepText} from './util.mjs?v=0.20.0';
 
 // Same rules as cooking.step_timers in Python: lower bound of a range, no duplicates.
 const STEP_TIME = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|bis)\s*(\d+(?:[.,]\d+)?))?\s*(Sekunden|Sek\.?|Minuten|Minute|Min\.?|Stunden|Stunde|Std\.?)(?![a-zäöü])/gi;
@@ -103,7 +103,7 @@ export const cookMethods = {
   },
   cookBannerHTML() {
     const sessions = Object.values(this._cook?.sessions || {}).filter(s => this.data?.recipes?.[s.recipe_id])
-      .sort((a, b) => b.updated.localeCompare(a.updated));
+      .sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
     const timers = Object.values(this._cook?.timers || {});
     if (!sessions.length && !timers.length) return '<div data-cook-banner hidden></div>';
     const row = s => {
@@ -145,6 +145,9 @@ export const cookMethods = {
     }
     this.shadowRoot.querySelector('dialog.cook')?.remove();
     let lock = null, editing = false;
+    const SIZES = ['normal', 'gross', 'riesig'];
+    let size = 0;
+    try { size = Math.max(0, SIZES.indexOf(localStorage.getItem('essensplan-cook-size'))); } catch {}
     const dialog = document.createElement('dialog');
     dialog.className = 'cook';
     const current = () => this._cook?.sessions?.[sessionId];
@@ -166,18 +169,24 @@ export const cookMethods = {
       const s = current(), r = recipe();
       if (!s || !r) { if (dialog.open) dialog.close(); return; }
       if (editing) return;
-      const pages = r.steps.length + 1, page = Math.min(s.step, pages - 1), checked = new Set(s.checked);
+      // Pages: 0 = preparation, then one per real step; section headings only label the steps below them.
+      const real = r.steps.map((step, i) => isSection(step) ? null : i + 1).filter(Boolean);
+      const pages = real.length + 1, checked = new Set(s.checked);
+      const page = s.step ? Math.max(1, real.findIndex(i => i >= s.step) + 1 || real.length) : 0;
+      const factor = Number(s.portions) / Number(r.servings);
       const line = (i, idx) => {
         if (i.quantity == null) return `<span>${esc(i.name)}</span>`;
         const own = s.overrides?.[idx] != null, amount = `${pretty(qty(s, r, i, idx))} ${esc(i.unit)}`;
         return `<span><button type="button" class="amt${own ? ' own' : ''}" data-amt="${idx}" aria-label="Menge von ${esc(i.name)} ändern: ${amount}">${amount}</button> ${esc(i.name)}${own ? ' <small class="adj">angepasst</small>' : ''}</span>`;
       };
       const prepRow = (i, idx) => {
+        if (isIngredientSection(i)) return `<li class="section" role="presentation"><h4>${esc(i.name.trim().slice(0, -1))}</h4></li>`;
         const missing = s.missing?.[idx] != null;
         return `<li class="${missing ? 'missing' : ''}"><label><input type="checkbox" data-tick="${idx}"${checked.has(idx) ? ' checked' : ''}>${line(i, idx)}</label>
           <button type="button" class="miss" data-miss="${idx}" aria-pressed="${missing}">${missing ? '🛒 Auf der Liste' : 'Fehlt'}</button></li>`;
       };
-      const list = items => `<ul class="cook-list">${items.map(i => `<li>${line(i, r.ingredients.indexOf(i))}</li>`).join('')}</ul>`;
+      const list = items => `<ul class="cook-list">${items.map(i => isIngredientSection(i)
+        ? `<li class="section" role="presentation"><h4>${esc(i.name.trim().slice(0, -1))}</h4></li>` : `<li>${line(i, r.ingredients.indexOf(i))}</li>`).join('')}</ul>`;
       let body;
       if (page === 0) {
         body = `<p class="cook-kicker">Vorbereitung</p><h2>Zutaten bereitlegen</h2>
@@ -185,18 +194,28 @@ export const cookMethods = {
           ${r.ingredients.length ? `<ul class="cook-list prep">${r.ingredients.map(prepRow).join('')}</ul>
           <p class="hint">„Fehlt“ setzt die Zutat mit der Menge auf die Einkaufsliste dieser Woche.</p>` : '<p>Keine Zutaten eingetragen.</p>'}`;
       } else {
-        const step = r.steps[page - 1];
+        const raw = real[page - 1], step = r.steps[raw - 1];
+        const heading = r.steps.slice(0, raw - 1).reverse().find(isSection);
         const used = this.stepIngredients(step, r.ingredients);
         const suggested = stepTimers(step);
-        body = `<p class="cook-kicker">Schritt ${page} von ${pages - 1}</p><p class="cook-step">${esc(step).replace(/\n/g, '<br>')}</p>
-          ${suggested.length ? `<div class="step-timers">${suggested.map(t => `<button type="button" class="timer-start" data-start="${t.seconds}">⏱ ${esc(t.label)} starten</button>`).join('')}</div>` : ''}
-          ${used.length ? `<h3>Dafür brauchst du</h3>${list(used)}` : ''}
-          <details class="cook-all"><summary>Alle Zutaten</summary>${list(r.ingredients)}</details>`;
+        body = `<div class="cook-split"><div class="cook-main"><p class="cook-kicker">${heading ? `${esc(heading.trim().slice(0, -1))} · ` : ''}Schritt ${page} von ${pages - 1}</p>
+          <p class="cook-step">${scaleStepText(step, factor)}</p>
+          ${suggested.length ? `<div class="step-timers">${suggested.map(t => `<button type="button" class="timer-start" data-start="${t.seconds}">⏱ ${esc(t.label)} starten</button>`).join('')}</div>` : ''}</div>
+          <aside class="cook-side">${used.length ? `<h3>Dafür brauchst du</h3>${list(used)}` : ''}
+          <details class="cook-all"${used.length ? '' : ' open'}><summary>Alle Zutaten</summary>${list(r.ingredients)}</details></aside></div>`;
       }
       const last = page === pages - 1;
+      const dishes = Object.values(this._cook?.sessions || {}).filter(d => this.data.recipes[d.recipe_id]).sort((a, b) => String(a.started).localeCompare(String(b.started)));
+      dialog.dataset.size = SIZES[size];
       dialog.innerHTML = `<header class="cook-head"><div><small>Kochmodus</small><strong>${esc(r.name)}</strong></div>${this.portionHTML(Number(s.portions), this.cookBase(s, r))}
-        <button type="button" class="cook-add-timer" data-add-timer aria-label="Eigenen Timer stellen">⏱ +</button>
+        <button type="button" class="cook-tool" data-size aria-label="Schriftgröße: ${SIZES[size]}" title="Schriftgröße">A<span>A</span></button>
+        <button type="button" class="cook-tool" data-add-dish aria-label="Weiteres Gericht gleichzeitig kochen" title="Weiteres Gericht">🍲 +</button>
+        <button type="button" class="cook-tool" data-add-timer aria-label="Eigenen Timer stellen" title="Eigener Timer">⏱ +</button>
         <button type="button" class="cook-close" data-cook-close aria-label="Kochmodus schließen, später weitermachen">✕</button></header>
+        ${dishes.length > 1 ? `<nav class="cook-dishes" aria-label="Gerichte">${dishes.map(d => {
+          const dr = this.data.recipes[d.recipe_id], steps = dr.steps.filter(x => !isSection(x)).length;
+          return `<button type="button" data-dish="${esc(d.id)}" aria-current="${d.id === sessionId}">${esc(dr.name)} <small>${d.step ? `${Math.min(steps, dr.steps.slice(0, d.step).filter(x => !isSection(x)).length)}/${steps}` : 'Vorb.'}</small></button>`;
+        }).join('')}</nav>` : ''}
         <div class="cook-progress" aria-hidden="true">${Array.from({length: pages}, (_, i) => `<span class="${i < page ? 'done' : i === page ? 'now' : ''}"></span>`).join('')}</div>
         ${this.timersHTML()}
         ${this._cookError ? `<p class="cook-error" role="alert">${esc(this._cookError)}</p>` : ''}
@@ -230,6 +249,14 @@ export const cookMethods = {
       });
       dialog.querySelectorAll('[data-timer]').forEach(b => b.onclick = () => this.timerAction(b));
       dialog.querySelector('[data-add-timer]').onclick = () => addTimer();
+      dialog.querySelector('[data-add-dish]').onclick = () => addDish();
+      dialog.querySelector('[data-size]').onclick = () => {
+        size = (size + 1) % SIZES.length;
+        try { localStorage.setItem('essensplan-cook-size', SIZES[size]); } catch {}
+        draw();
+        dialog.querySelector('[data-size]')?.focus();
+      };
+      dialog.querySelectorAll('[data-dish]').forEach(b => b.onclick = () => { sessionId = b.dataset.dish; this._cookError = ''; draw(); });
       dialog.querySelector('[data-cook-close]').onclick = () => dialog.close();
       const finish = dialog.querySelector('[data-cook-finish]');
       if (finish) finish.onclick = () => this.openFinish(dialog, sessionId);
@@ -298,8 +325,40 @@ export const cookMethods = {
     };
     const go = d => {
       const s = current(), r = recipe(); if (!s || !r) return;
-      const next = Math.min(r.steps.length, Math.max(0, Math.min(s.step, r.steps.length) + d));
+      const real = r.steps.map((step, i) => isSection(step) ? null : i + 1).filter(Boolean);
+      const page = s.step ? Math.max(1, real.findIndex(i => i >= s.step) + 1 || real.length) : 0;
+      const target = Math.min(real.length, Math.max(0, page + d));
+      const next = target ? real[target - 1] : 0;
       if (next !== s.step) send({step: next});
+    };
+    const addDish = () => {
+      // Mealprep: cook another dish at the same time; today's planned dishes come first.
+      const busy = new Set(Object.values(this._cook?.sessions || {}).map(d => `${d.recipe_id}|${d.date}|${d.slot}`));
+      const today = this.mealsFor(this.data.today).map((m, slot) => m && !m.prepared_from && this.data.recipes[m.recipe_id]
+        ? {r: this.data.recipes[m.recipe_id], date: this.data.today, slot} : null).filter(x => x && !busy.has(`${x.r.id}|${x.date}|${x.slot}`));
+      modal(`<form method="dialog"><h3>Weiteres Gericht</h3>
+        ${today.length ? `<p class="hint">Heute geplant</p><div class="dish-list">${today.map(x => `<button type="button" data-pick="${esc(x.r.id)}" data-date="${esc(x.date)}" data-slot="${x.slot}">${esc(x.r.name)}</button>`).join('')}</div>` : ''}
+        <label for="dish-search">Rezept suchen</label><input id="dish-search" type="search" autocomplete="off" placeholder="z. B. Reis">
+        <div class="dish-list" data-results></div><div class="amount-error" role="alert"></div>
+        <div class="amount-actions"><button type="button" data-cancel>Abbrechen</button></div></form>`, box => {
+        const search = box.querySelector('#dish-search'), results = box.querySelector('[data-results]');
+        const update = () => {
+          const words = search.value.toLocaleLowerCase('de').trim().split(/\s+/).filter(Boolean);
+          const found = Object.values(this.data.recipes).filter(r => words.length && words.every(w => r.name.toLocaleLowerCase('de').includes(w)))
+            .sort((a, b) => a.name.localeCompare(b.name, 'de')).slice(0, 8);
+          results.innerHTML = found.map(r => `<button type="button" data-pick="${esc(r.id)}">${esc(r.name)}</button>`).join('') || (words.length ? '<p class="hint">Kein Rezept gefunden.</p>' : '');
+        };
+        search.oninput = update;
+        box.querySelector('[data-cancel]').onclick = () => box.close();
+        box.addEventListener('click', async e => {
+          const b = e.target.closest('[data-pick]'); if (!b) return;
+          b.disabled = true;
+          const planned = b.dataset.date ? {date: b.dataset.date, slot: Number(b.dataset.slot)} : {};
+          try { sessionId = await this.cookCall('start', {recipe_id: b.dataset.pick, ...planned}); box.close(); }
+          catch (err) { box.querySelector('.amount-error').textContent = err.message; b.disabled = false; }
+        });
+        search.focus();
+      });
     };
     let sx = null, sy = 0;
     dialog.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { sx = e.clientX; sy = e.clientY; } });
@@ -371,6 +430,8 @@ export const cookMethods = {
         const leftovers = box.querySelector('#finish-leftovers')?.checked;
         await this.cookCall('end', {session_id: sessionId}).catch(() => {});
         box.close(); cookDialog.close();
+        const next = Object.values(this._cook?.sessions || {}).find(d => this.data.recipes[d.recipe_id]);
+        if (next && !leftovers) { this.openCookMode(null, next.id); return; }
         if (leftovers) { this._cookPrefill = Number(s.portions); this.openRecipeDialog(r.id, null, true, {date: s.date, slot: s.slot}, true); this._cookPrefill = undefined; }
       } catch (err) { error.textContent = err.message || String(err); submit.disabled = false; }
     };

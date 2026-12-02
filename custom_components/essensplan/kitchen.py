@@ -10,8 +10,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .cooking import (cleanup, cook, duration_label, expire, find_ingredient, initial_cooking, parse_duration,
-                      scaled_amount, step_timers)
+from .cooking import (cleanup, cook, duration_label, expire, find_ingredient, initial_cooking, is_section,
+                      parse_duration, scaled_amount, step_timers)
 
 _LOGGER = logging.getLogger(__name__)
 EVENT_TIMER_FINISHED = 'essensplan_timer_finished'
@@ -202,7 +202,14 @@ class Kitchen:
             return 'Das Rezept gibt es nicht mehr.'
         step = session['step']
         if kind in ('next', 'back'):
-            step = min(len(recipe['steps']), step + 1) if kind == 'next' else max(0, step - 1)
+            # Section headings ("Für die Soße:") are not steps of their own.
+            delta = 1 if kind == 'next' else -1
+            step += delta
+            while 0 < step <= len(recipe['steps']) and is_section(recipe['steps'][step - 1]):
+                step += delta
+            step = min(max(step, 0), len(recipe['steps']))
+            if step and is_section(recipe['steps'][step - 1]):
+                step = session['step']
             await self.act('update', {'session_id': session['id'], 'step': step})
         if kind == 'amount':
             index = find_ingredient(recipe, slots.get('zutat'))
@@ -213,11 +220,15 @@ class Kitchen:
             timers = step_timers(recipe['steps'][step - 1]) if step else []
             if not timers:
                 return 'In diesem Schritt steht keine Zeit.'
-            await self.act('timer_start', {'seconds': timers[0]['seconds'], 'label': f"Schritt {step}: {timers[0]['label']}",
+            number = sum(1 for s in recipe['steps'][:step] if not is_section(s))
+            await self.act('timer_start', {'seconds': timers[0]['seconds'], 'label': f"Schritt {number}: {timers[0]['label']}",
                                            'session_id': session['id'], 'step': step})
             return f"Timer für {timers[0]['label']} läuft."
         if step == 0:
             return f"{recipe['name']}: Zuerst die Zutaten bereitlegen. Sag nächster Schritt, wenn du so weit bist."
+        real = [i for i, s in enumerate(recipe['steps'], 1) if not is_section(s)]
+        number = real.index(step) + 1 if step in real else step
         text = recipe['steps'][step - 1]
-        last = ' Das ist der letzte Schritt.' if step == len(recipe['steps']) else ''
-        return f'Schritt {step} von {len(recipe["steps"])}: {text}{last}'
+        last = ' Das ist der letzte Schritt.' if real and step == real[-1] else ''
+        heading = next((s.strip()[:-1] for s in reversed(recipe['steps'][:step - 1]) if is_section(s)), '')
+        return f"{heading + ', ' if heading else ''}Schritt {number} von {len(real)}: {text}{last}"

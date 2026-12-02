@@ -55,8 +55,8 @@ async def verify(component):
         planner = integration.Planner(hass)
         hass.data[integration.DOMAIN] = planner
         await planner.change('save_recipe', {'name': 'Bolognese', 'servings': 4,
-            'steps': ['Zwiebel würfeln.', 'Hackfleisch anbraten und 10 Minuten köcheln.'],
-            'ingredients': [{'name': 'Hackfleisch', 'quantity': '500', 'unit': 'g'},
+            'steps': ['Zwiebel würfeln.', 'Für die Soße:', 'Hackfleisch anbraten und 10 Minuten köcheln.'],
+            'ingredients': [{'name': 'Für die Soße:', 'quantity': '', 'unit': ''}, {'name': 'Hackfleisch', 'quantity': '500', 'unit': 'g'},
                             {'name': 'Zwiebel', 'quantity': '', 'unit': ''}]})
         rid = next(iter(planner.state['recipes']))
         planner.kitchen = integration.Kitchen(hass, planner)
@@ -89,15 +89,15 @@ async def verify(component):
         got = await call(3, {'type': 'essensplan/cook', 'action': 'update',
                              'payload': {'session_id': sid, 'step': 1, 'checked': [0], 'portions': 2}})
         assert got['success'] and events()[-1]['sessions'][sid]['step'] == 1, got
-        got = await call(4, {'type': 'essensplan/cook', 'action': 'update', 'payload': {'session_id': sid, 'step': 9}})
+        got = await call(4, {'type': 'essensplan/cook', 'action': 'update', 'payload': {'session_id': sid, 'step': 4}})
         assert not got['success'] and got['error']['code'] == 'invalid_input', got
 
         # Missing ingredients go on the generated shopping list and come off again.
         got = await call(5, {'type': 'essensplan/cook', 'action': 'missing',
-                             'payload': {'session_id': sid, 'index': 0, 'missing': True}})
+                             'payload': {'session_id': sid, 'index': 1, 'missing': True}})
         assert got['success'], got
         assert [i['summary'] for i in planner.snapshot()['shopping']] == ['250 g Hackfleisch'], planner.snapshot()['shopping']
-        await call(6, {'type': 'essensplan/cook', 'action': 'missing', 'payload': {'session_id': sid, 'index': 0, 'missing': False}})
+        await call(6, {'type': 'essensplan/cook', 'action': 'missing', 'payload': {'session_id': sid, 'index': 1, 'missing': False}})
         assert planner.snapshot()['shopping'] == [] and planner.kitchen.state['sessions'][sid]['missing'] == {}
 
         # A timer runs in Home Assistant and rings when its time is up, with an event for automations.
@@ -136,8 +136,9 @@ async def verify(component):
             result = await async_converse(hass, text, None, Context(), language='de')
             return result.response.speech['plain']['speech']
 
-        assert (await say('nächster Schritt')).startswith('Schritt 2 von 2: Hackfleisch anbraten')
-        assert planner.kitchen.state['sessions'][sid]['step'] == 2
+        # The section heading is skipped and named; numbers count only real steps.
+        assert (await say('nächster Schritt')).startswith('Für die Soße, Schritt 2 von 2: Hackfleisch anbraten')
+        assert planner.kitchen.state['sessions'][sid]['step'] == 3
         assert await say('wie viel Hackfleisch brauche ich') == 'Du brauchst 250 g Hackfleisch.'
         assert await say('Schritt Timer starten') == 'Timer für 10 Min. läuft.'
         assert 'Schritt 2: 10 Min.' in [t['label'] for t in planner.kitchen.state['timers'].values()]

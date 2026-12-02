@@ -1,5 +1,5 @@
 /* Today, week plan, slot actions and recipe detail. Mixed into the card class. */
-import {esc, offsetDay, labelDate, pretty} from './util.mjs?v=0.20.0';
+import {esc, offsetDay, labelDate, pretty, ingredientListHTML, stepListHTML, scaleStepText, isIngredientSection} from './util.mjs?v=0.20.0';
 
 export const planMethods = {
   todayHTML() {
@@ -170,13 +170,14 @@ export const planMethods = {
     return `${back}${r.image?`<img class="hero" src="${esc(r.image)}" alt="${esc(r.name)}">`:''}<h2>${esc(r.name)}</h2><p class="muted">${pretty(servings)} Portionen geplant${direct?'':` · ${esc(labelDate(stamp))}${this.slotCount(stamp)>1?` · Gericht ${slot+1}`:''}`}</p>
       ${meal?.prepared_from&&!direct?`<p>${esc(this.prepLabel(meal.prepared_from))}.</p>`:meal?.cook_servings&&!direct?`<p>Kochmenge: insgesamt ${esc(meal.cook_servings)} Portionen.</p>`:''}
       <div class="cook-bar">${this.portionHTML(portions, base)}<button type="button" class="primary" data-cook${r.steps.length||r.ingredients.length?'':' disabled'}>👩‍🍳 Kochmodus</button></div>
-      <h3>Zutaten</h3><ul class="ingredients">${(r.ingredients.length ? r.ingredients.map(i=>`<li>${this.amountHTML(i, factor)}</li>`).join('') : '<li>Keine Zutaten eingetragen</li>')}</ul>
-      <h3>Zubereitung</h3>${r.steps.length ? '' : '<p>Keine Zubereitung eingetragen.</p>'}<ol>${r.steps.map(s=>`<li>${esc(s).replace(/\n/g,'<br>')}</li>`).join('')}</ol><p class="hint">Die Mengen passen sich den gewählten Portionen an. Das ändert nicht den Plan. Zeit- oder Mengenangaben im Zubereitungstext werden nicht automatisch umgeschrieben.</p>`;
+      ${r.note?`<p class="cook-note">📝 <b>Notiz:</b> ${esc(r.note)}</p>`:''}
+      <h3>Zutaten</h3>${ingredientListHTML(r.ingredients, i=>this.amountHTML(i, factor))}
+      <h3>Zubereitung</h3>${r.steps.length ? '' : '<p>Keine Zubereitung eingetragen.</p>'}${stepListHTML(r.steps, s=>scaleStepText(s, factor))}<p class="hint">Die Mengen passen sich den gewählten Portionen an, auch Gramm- und Literangaben im Zubereitungstext (markiert). Das ändert nicht den Plan.</p>`;
   },
   stepIngredients(step, ingredients) {
     const norm = v => v.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('de');
     const text = norm(step);
-    return ingredients.filter(i => {
+    return ingredients.filter(i => !isIngredientSection(i)).filter(i => {
       const words = norm(i.name).split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4);
       return words.some(w => text.includes(w.length > 5 ? w.slice(0, -1) : w));
     });
