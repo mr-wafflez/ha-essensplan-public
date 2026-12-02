@@ -176,7 +176,7 @@ export const cookMethods = {
       const factor = Number(s.portions) / Number(r.servings);
       const line = (i, idx) => {
         if (i.quantity == null) return `<span>${esc(i.name)}</span>`;
-        const own = s.overrides?.[idx] != null, amount = `${pretty(qty(s, r, i, idx))} ${esc(i.unit)}`;
+        const own = s.overrides?.[idx] != null, amount = `${pretty(qty(s, r, i, idx))}${i.unit ? ` ${esc(this.unitLabel ? this.unitLabel(i.unit) : i.unit)}` : ""}`;
         return `<span><button type="button" class="amt${own ? ' own' : ''}" data-amt="${idx}" aria-label="Menge von ${esc(i.name)} ändern: ${amount}">${amount}</button> ${esc(i.name)}${own ? ' <small class="adj">angepasst</small>' : ''}</span>`;
       };
       const prepRow = (i, idx) => {
@@ -197,7 +197,9 @@ export const cookMethods = {
         const raw = real[page - 1], step = r.steps[raw - 1];
         const heading = r.steps.slice(0, raw - 1).reverse().find(isSection);
         const used = this.stepIngredients(step, r.ingredients);
-        const suggested = stepTimers(step);
+        // A suggested timer disappears while the same one runs for this step.
+        const running = Object.values(this._cook?.timers || {}).filter(x => x.session_id === sessionId && x.step === page);
+        const suggested = stepTimers(step).filter(x => !running.some(y => y.seconds === x.seconds));
         body = `<div class="cook-split"><div class="cook-main"><p class="cook-kicker">${heading ? `${esc(heading.trim().slice(0, -1))} · ` : ''}Schritt ${page} von ${pages - 1}</p>
           <p class="cook-step">${scaleStepText(step, factor)}</p>
           ${suggested.length ? `<div class="step-timers">${suggested.map(t => `<button type="button" class="timer-start" data-start="${t.seconds}">⏱ ${esc(t.label)} starten</button>`).join('')}</div>` : ''}</div>

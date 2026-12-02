@@ -9,7 +9,8 @@ Eine lokale Custom Integration mit eigener Dashboard-Karte. Kein zusätzlicher S
 - Tageskachel: Alle Gerichte des Tages sehen; Tippen/Klicken öffnet das jeweilige Rezept, 600 ms gedrückt halten öffnet den Wochenplan.
 - Eine einzige Navigation oben in der Karte (Heute, Woche, Rezepte, Einkauf); Rezeptansichten haben einen Zurück-Button und führen zur Ausgangsansicht zurück.
 - Separate Dashboard-Unterseite für Zutaten und Zubereitung; alternativ innerhalb derselben Karte navigieren.
-- Kochmodus in den Rezeptdetails: Zutaten bereitlegen und abhaken, dann ein Zubereitungsschritt pro Bildschirm in großer Schrift mit den passenden Zutatenmengen. Portionen und einzelne Zutatenmengen lassen sich beim Kochen anpassen, ohne Rezept oder Plan zu ändern; der Bildschirm bleibt beim Kochen an.
+- Kochmodus in den Rezeptdetails: Zutaten bereitlegen und abhaken, dann ein Zubereitungsschritt pro Bildschirm in großer Schrift mit den passenden Zutatenmengen. Der Fortschritt liegt in Home Assistant und erscheint auf allen Geräten; Timer aus dem Schritttext laufen in Home Assistant weiter, Sprachsteuerung über Assist, fehlende Zutaten auf die Einkaufsliste, mehrere Gerichte gleichzeitig, Notiz und Bewertung fürs nächste Mal.
+- Warmes, modernes Design mit großen Rezeptbildern, hell und dunkel passend zum HA-Theme; auf Wunsch mit den Farben des HA-Themes.
 - Zutaten automatisch zur eigenen nativen HA-To-do-Liste aggregieren und abhaken.
 - Tagesgericht als Sensor für andere Karten oder Automationen.
 - Lokale Speicherung in Home Assistant, einschließlich Häkchen und Plan; Aktualisierung um lokale Mitternacht.
@@ -108,7 +109,9 @@ Die mitgelieferte ZXing-Bibliothek und ihre Lizenztexte liegen in
 
 ## Einblicke
 
+![Heute: das geplante Gericht als großes Bild](docs/images/heute.png)
 ![Wochenplan mit Tageskacheln, Mealprep und gekochten Gerichten](docs/images/wochenplan.png)
+![Wochenplan im dunklen Theme](docs/images/dunkel.png)
 ![Rezeptwahl aus einem freien Platz im Wochenplan](docs/images/rezeptwahl.png)
 ![Aktionsmenü eines Gerichts mit Mealprep und Resten](docs/images/mealprep.png)
 ![Zutaten & Nährwerte: jede Zutat einmal zuordnen](docs/images/zutaten-naehrwerte.png)
@@ -223,17 +226,53 @@ Bei YAML-definierten Ressourcen kannst du den bisherigen `essensplan-card.js`-Ei
 
 ## Kochmodus
 
-In den Rezeptdetails stellst du mit **−** und **+** die Portionen ein, für die du gerade kochst. Die Zutatenmengen rechnen sich sofort um. Der Plan und die Einkaufsliste bleiben dabei unverändert; **Zurück auf …** stellt die geplante Menge wieder her.
+In den Rezeptdetails stellst du mit **−** und **+** die Portionen ein, für die du gerade kochst. Die Zutatenmengen rechnen sich sofort um, auch Gramm-, Liter- und Löffelangaben im Zubereitungstext (farbig markiert). Der Plan und die Einkaufsliste bleiben dabei unverändert; **Zurück auf …** stellt die geplante Menge wieder her.
 
 **👩‍🍳 Kochmodus** öffnet eine bildschirmfüllende Ansicht:
 
-1. **Zutaten bereitlegen:** alle Zutaten mit umgerechneten Mengen zum Abhaken.
-2. **Ein Schritt pro Bildschirm** in großer Schrift. Darunter stehen die Zutaten, die im Schritt vorkommen, und aufklappbar alle Zutaten.
-3. Weiter mit **Nächster Schritt**, Wischen nach links oder der Pfeiltaste. Die Portionen lassen sich auch hier ändern.
-   Tippst du auf die Menge einer Zutat, gibst du ein, wie viel du davon hast (z. B. 400 statt 500 g Hackfleisch). **Rest anpassen** rechnet alle anderen Zutaten im selben Verhältnis um (die Portionen werden dann z. B. 1,6); **Nur diese Zutat** ändert nur diese Menge und markiert sie als „angepasst“. Solche einzelnen Mengen gelten nur, solange der Kochmodus offen ist; geänderte Portionen siehst du danach auch in den Rezeptdetails.
-4. **Fertig** schließt den Kochmodus; bei einem geplanten, noch nicht gekochten Gericht markiert es das Gericht dabei als gekocht.
+1. **Zutaten bereitlegen:** alle Zutaten mit umgerechneten Mengen zum Abhaken, darüber die Notiz vom letzten Mal. **Fehlt** setzt eine Zutat mit der Menge auf die Einkaufsliste dieser Woche; ein zweiter Tipp nimmt sie wieder herunter.
+2. **Ein Schritt pro Bildschirm** in großer Schrift. Darunter bzw. auf dem Tablet quer daneben stehen die Zutaten des Schritts und aufklappbar alle Zutaten.
+3. Weiter mit **Nächster Schritt**, Wischen, der Pfeiltaste oder per Sprache. Tippst du auf die Menge einer Zutat, gibst du ein, wie viel du davon hast: **Rest anpassen** rechnet alle anderen Zutaten im selben Verhältnis um, **Nur diese Zutat** ändert nur diese Menge.
+4. **Fertig ✓** öffnet den Abschluss: Bewertung mit Sternen, **Notiz fürs nächste Mal**, optional ein Foto vom Ergebnis als Rezeptbild, im Plan als gekocht markieren und, wenn mehr Portionen gekocht wurden als geplant, gleich die **Reste einplanen**.
 
-Solange der Kochmodus offen ist, hält die Karte den Bildschirm wach, sofern der Browser das unterstützt (Screen Wake Lock, nur über HTTPS oder localhost). Welche Zutaten zu einem Schritt gehören, erkennt Essensplan am Namen im Schritttext. Zeit- und Mengenangaben im Text werden nicht umgerechnet.
+![Kochmodus: Zutaten bereitlegen, eine Zutat fehlt](docs/images/kochmodus-zutaten.png)
+![Kochmodus: Schritt mit Abschnitt, laufendem Timer und Zutaten](docs/images/kochmodus-schritt.png)
+![Kochmodus auf dem Tablet quer: Schritt links, Zutaten rechts](docs/images/kochmodus-tablet.png)
+
+### In Home Assistant statt im Browser
+
+Schritt, Häkchen, Portionen und eigene Mengen liegen in Home Assistant. Lädt das Tablet neu oder geht der Bildschirm aus, geht es an derselben Stelle weiter; Handy und Tablet zeigen denselben Schritt. **✕** schließt den Kochmodus nur, ein Hinweis **Weiter kochen** in der Karte führt zurück, **Beenden** verwirft die Sitzung. Nach 24 Stunden ohne Änderung wird sie gelöscht.
+
+### Timer
+
+Steht im Schritt eine Zeit wie „15 Minuten köcheln“ oder „10–12 Min.“, erscheint **⏱ 15 Min. starten** (bei Spannen die kürzere Zeit). **⏱ +** stellt einen eigenen Timer. Timer laufen in Home Assistant weiter, auch wenn das Tablet schläft, lassen sich pausieren und löschen und stehen oben im Kochmodus und im Hinweis der Karte. Ist die Zeit um, klingelt der Timer im geöffneten Kochmodus, bis du **Aus** tippst.
+
+Zusätzlich gibt es das Ereignis `essensplan_timer_finished` (mit `label` und `recipe`) für eigene Automationen, etwa eine Ansage auf einem Lautsprecher. Unter **Einstellungen → Geräte & Dienste → Essensplan → Konfigurieren** kannst du außerdem Benachrichtigungsdienste wählen, z. B. die Companion-App auf dem Handy.
+
+### Sprachsteuerung mit Assist
+
+Mit dem Standard-Sprachassistenten von Home Assistant (auch über Sprach-Satelliten) steuerst du den gerade offenen Kochmodus:
+
+| Sag … | Wirkung |
+|---|---|
+| „Nächster Schritt“, „Schritt zurück“ | blättert und liest den Schritt vor |
+| „Schritt wiederholen“, „Lies den Schritt vor“ | liest den aktuellen Schritt vor |
+| „Wie viel Hackfleisch brauche ich?“ | nennt die Menge für die gewählten Portionen |
+| „Schritt-Timer starten“ | startet den Timer aus dem aktuellen Schritt |
+| „Kochtimer zehn Minuten“ | startet einen eigenen Timer |
+| „Wie lange noch?“ | nennt die Restzeit aller Timer |
+
+„Kochtimer“ statt „Timer“ lässt die eingebauten Timer von Home Assistant unberührt.
+
+### Abschnitte und mehrere Gerichte
+
+Eine eigene Zeile, die mit Doppelpunkt endet, etwa „Für die Soße:“, wird in Zutaten und Zubereitung zur Abschnittsüberschrift. Sie zählt nicht als Schritt, landet nicht auf der Einkaufsliste und erscheint im Kochmodus über den Schritten des Abschnitts.
+
+Mit **🍲 +** kochst du ein weiteres Gericht gleichzeitig, etwa am Mealprep-Tag; heute geplante Gerichte stehen zuerst zur Wahl. Oben wechselst du zwischen den Gerichten, Timer gelten für alle. **AA** vergrößert die Schrift in drei Stufen, gemerkt pro Gerät.
+
+Solange der Kochmodus offen ist, hält die Karte den Bildschirm wach, sofern der Browser das unterstützt (Screen Wake Lock, nur über HTTPS oder localhost). Welche Zutaten zu einem Schritt gehören, erkennt Essensplan am Namen im Schritttext. Zeitangaben im Text werden nicht umgerechnet.
+
+Der Sensor **Essensplan Kochmodus** zeigt das aktive Gericht oder „aus“, mit Schritt, Portionen und Timern als Attribute, etwa um beim Kochen das Küchenlicht heller zu schalten.
 
 Um von einer anderen Dashboard-Karte direkt das heutige Rezept zu öffnen, navigiere auf die Rezept-Unterseite, z. B. `/essensplan-plan/rezept?meal_date=2026-11-30&from=today`. Ohne `meal_date` zeigt sie das heutige Gericht, mit `meal_slot=1` das zweite Gericht des Tages.
 
@@ -282,6 +321,8 @@ week_path: /essensplan-plan/woche
 Dazu das unten beschriebene eigene Dashboard mit URL `essensplan-plan` erstellen. Wenn du andere Dashboard-/View-Pfade verwendest, die beiden Pfade anpassen. Die ausgewählte Mahlzeit wird als `meal_date=YYYY-MM-DD` und ab dem zweiten Platz zusätzlich mit `meal_slot=1` usw. in der lokalen URL mitgegeben (Zählung ab 0).
 
 Ein Link auf die Rezeptansicht mit zusätzlich `cook=1` öffnet gleich den Kochmodus, zum Beispiel `/essensplan-plan/rezept?from=today&cook=1` für das heutige Gericht. So kann ein Knopf im eigenen Dashboard direkt mit dem Kochen starten. Der Zusatz wird danach aus der Adresse entfernt; schließt du den Kochmodus, bleibt die Rezeptansicht offen.
+
+Die Karte erscheint im warmen Essensplan-Design, hell oder dunkel wie das HA-Theme. Mit `design: ha` übernimmt sie stattdessen die Farben deines HA-Themes.
 
 Ohne `detail_path` und `week_path` öffnet sich die jeweilige Ansicht direkt in derselben Karte. Die Navigation oben in der Karte erlaubt die Bedienung auch ohne langes Drücken. Ein eigener Essensplan-Editor im visuellen Karteneditor ist noch nicht enthalten; die Kartenkonfiguration erfolgt per YAML.
 
@@ -386,7 +427,8 @@ Wie andere native HA-Bilder ist ein hochgeladenes Rezeptbild über seine zufäll
 - Beim Wechsel der Einkaufswoche werden die Haken zurückgesetzt. Alte Wochen behalten keine getrennte Einkaufs-Historie.
 - Nach einer Planänderung bezieht sich die Liste auf genau diese Woche. „Einkaufsliste für diese Woche anzeigen“ wählt eine Woche ohne Planänderung ausdrücklich aus.
 - Die Liste enthält alle geplanten Tage der gewählten Woche, auch bereits vergangene Tage. Es wird nicht aus einer Vorratsliste abgezogen.
-- Die generierte Liste erlaubt nur Abhaken, keine freie Bearbeitung von Text, Menge, Reihenfolge oder zusätzlichen Einträgen. Weitere Haushaltsartikel in einer separaten Einkaufsliste führen.
+- Die generierte Liste erlaubt nur Abhaken, keine freie Bearbeitung von Text, Menge oder Reihenfolge. Zusätzliche Einträge entstehen nur über **Fehlt** im Kochmodus; sie gehören zur Einkaufswoche, in der sie angelegt wurden. Weitere Haushaltsartikel in einer separaten Einkaufsliste führen.
+- Abschnittsüberschriften wie „Für die Soße:“ erscheinen nicht auf der Liste.
 
 ### Native Home-Assistant-Karte
 
@@ -402,7 +444,7 @@ Der Tagesgericht-Sensor heißt normalerweise `sensor.essensplan_heute`. Sein Zus
 
 ## Daten, Backup und Berechtigungen
 
-Rezepte, Plan und Einkaufsstatus liegen im HA-Konfigurationsordner unter `.storage/essensplan`. Vollständige HA-Backups mit dem Konfigurationsordner verwenden. Die Datei nicht im laufenden Betrieb von Hand bearbeiten. Ein Entfernen und erneutes Hinzufügen der Integration löscht die Rezeptdatei nicht absichtlich.
+Rezepte, Plan und Einkaufsstatus liegen im HA-Konfigurationsordner unter `.storage/essensplan`, laufende Kochsitzungen und Timer unter `.storage/essensplan.cooking`. Vollständige HA-Backups mit dem Konfigurationsordner verwenden. Die Datei nicht im laufenden Betrieb von Hand bearbeiten. Ein Entfernen und erneutes Hinzufügen der Integration löscht die Rezeptdatei nicht absichtlich.
 
 Alle angemeldeten HA-Nutzer können diese gemeinsame Haushaltssammlung über die API lesen und bearbeiten. Eine ausgeblendete Dashboard-Schaltfläche ist keine Berechtigungssperre. Keine eigenen Tokens, externen Benutzerkonten oder externen Rezeptdienste erforderlich; nur das Eintragen bei Open Food Facts nutzt optional ein eigenes Konto dort.
 
@@ -410,7 +452,7 @@ Die Karte lädt Daten über die angemeldete HA-WebSocket-Verbindung. Home Assist
 
 ## Grenzen und nächste sinnvolle Erweiterungen
 
-Noch nicht enthalten: benannte Frühstück-/Mittag-/Abendplätze, Drag & Drop, Import von Rezept-Webseiten, Vorratsverwaltung, automatische Synonym-Erkennung und individuelle Nutzerrechte. Mengen im freien Zubereitungstext werden beim Skalieren nicht umgeschrieben.
+Noch nicht enthalten: benannte Frühstück-/Mittag-/Abendplätze, Drag & Drop, Import von Rezept-Webseiten, Vorratsverwaltung, automatische Synonym-Erkennung und individuelle Nutzerrechte. Im Zubereitungstext werden nur Mengen mit Einheit (g, kg, ml, l, EL, TL, Becher, Dose, Prise) umgerechnet, nicht Stückzahlen wie „2 Eier“.
 
 Das Layout reagiert auf schmale Displays. Ein vollständiger Wochenplan oder langes Rezept kann scrollen; die Tageskachel ist die kompakte Variante für dein Tablet-Dashboard. 
 

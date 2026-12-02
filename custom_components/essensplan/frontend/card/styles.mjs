@@ -190,4 +190,111 @@ export const CARD_STYLES = `
         ha-card,.recipe-card,.tile,.slot-main,.bubble,dialog{background:var(--ep-surface);backdrop-filter:none}
       }
       .hint{font-size:13px;line-height:1.5}.spacer{margin-top:12px}@media(max-width:450px){ha-card{padding:12px}nav{gap:2px}nav button{font-size:12px}.slot button.slot-main{padding:10px 12px}.slot button.slot-check{flex-basis:50px;width:50px}}
+      /* ---- Warm kitchen design: own palette, light and dark; "design: ha" keeps the HA colors. ---- */
+      :host([data-design=warm]){
+        --ep-bg:#fbf6ef;--ep-surface:#fffdf9;--ep-surface-2:#f4ebdf;--ep-edge:#eadfd1;--ep-text:#2e2621;--ep-muted:#7d6e63;
+        --ep-accent:#c4553a;--ep-accent-2:#a9442c;--ep-on-accent:#fff;--ep-herb:#5e8b4e;--ep-honey:#d9932b;--ep-tomato:#c0392b;
+        --ep-shadow:0 1px 2px #5a3a2014,0 8px 24px #5a3a201a;--ep-shadow-lg:0 2px 6px #5a3a201a,0 18px 44px #5a3a2026;
+        --primary-color:var(--ep-accent);--text-primary-color:var(--ep-on-accent);--primary-text-color:var(--ep-text);
+        --secondary-text-color:var(--ep-muted);--card-background-color:var(--ep-surface);--secondary-background-color:var(--ep-surface-2);
+        --divider-color:var(--ep-edge);--success-color:var(--ep-herb);--warning-color:var(--ep-honey);--error-color:var(--ep-tomato);
+        --primary-background-color:var(--ep-bg);
+        font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+      }
+      :host([data-design=warm][data-dark]){
+        --ep-bg:#1b1714;--ep-surface:#25201c;--ep-surface-2:#312a25;--ep-edge:#433932;--ep-text:#f4ece4;--ep-muted:#b8a99c;
+        --ep-accent:#e5866a;--ep-accent-2:#f09a80;--ep-on-accent:#2a140c;--ep-herb:#8dbb79;--ep-honey:#e8ad55;--ep-tomato:#ef7a6a;
+        --ep-shadow:0 1px 2px #0006,0 8px 24px #0005;--ep-shadow-lg:0 2px 6px #0006,0 18px 44px #0008;
+      }
+      :host([data-design=warm]) ha-card{
+        background:var(--ep-bg);border:none;border-radius:28px;box-shadow:var(--ep-shadow);padding:20px;
+        background-image:radial-gradient(120% 60% at 100% 0%,color-mix(in srgb,var(--ep-accent) 9%,transparent),transparent 60%),
+          radial-gradient(90% 50% at 0% 100%,color-mix(in srgb,var(--ep-herb) 8%,transparent),transparent 60%);
+      }
+      :host([data-design=warm]) h2{font-size:26px;font-weight:750;letter-spacing:-.025em;margin:6px 0 14px}
+      :host([data-design=warm]) h3{font-size:18px;font-weight:700}
+      :host([data-design=warm]) button,:host([data-design=warm]) select,:host([data-design=warm]) input,:host([data-design=warm]) textarea{
+        border-color:var(--ep-edge);background:var(--ep-surface);box-shadow:none}
+      :host([data-design=warm]) select,:host([data-design=warm]) input,:host([data-design=warm]) textarea{border-radius:14px}
+      :host([data-design=warm]) button{font-weight:600;transition:background-color .15s,border-color .15s,transform .1s}
+      :host([data-design=warm]) button:hover:not(:disabled){border-color:var(--ep-accent);background:color-mix(in srgb,var(--ep-accent) 6%,var(--ep-surface))}
+      :host([data-design=warm]) button:active:not(:disabled){transform:scale(.98)}
+      :host([data-design=warm]) .primary,:host([data-design=warm]) .primary:hover:not(:disabled){background:var(--ep-accent);color:var(--ep-on-accent);border-color:transparent;box-shadow:0 4px 14px color-mix(in srgb,var(--ep-accent) 30%,transparent)}
+      :host([data-design=warm]) .primary:hover:not(:disabled){background:var(--ep-accent-2)}
+      /* Navigation: a soft segmented bar. */
+      :host([data-design=warm]) nav{background:var(--ep-surface-2);border:none;border-radius:20px;padding:5px;margin-bottom:18px}
+      :host([data-design=warm]) nav button{background:transparent;border:none;border-radius:15px;color:var(--ep-muted);font-weight:600}
+      :host([data-design=warm]) nav button[aria-current=page]{background:var(--ep-surface);color:var(--ep-accent);box-shadow:var(--ep-shadow)}
+      /* Today: a large photo card. */
+      :host([data-design=warm]) .tile{position:relative;display:grid;padding:0;overflow:hidden;border:none;border-radius:26px;background:var(--ep-surface);box-shadow:var(--ep-shadow-lg)}
+      :host([data-design=warm]) .tile-media{display:block;aspect-ratio:16/9;background:linear-gradient(135deg,#f0c9a6,#e4a17a)}
+      :host([data-design=warm]) .tile-media.empty{display:grid;place-items:center;aspect-ratio:auto;padding:26px 0 6px;background:none}
+      :host([data-design=warm]) .tile-media .hero{width:100%;height:100%;object-fit:cover;border-radius:0}
+      :host([data-design=warm]) .tile-media:not(.empty)+.tile-text{position:absolute;inset:auto 0 0 0;padding:60px 20px 18px;color:#fff;
+        background:linear-gradient(transparent,#1d120cd9)}
+      :host([data-design=warm]) .tile-media:not(.empty)+.tile-text small{color:#ffffffd9}
+      :host([data-design=warm]) .tile-media:not(.empty)+.tile-text .cta{color:#ffd9c9}
+      :host([data-design=warm]) .tile-text{display:block;padding:16px 20px 20px}
+      :host([data-design=warm]) .tile strong{font-size:28px;line-height:1.15;letter-spacing:-.02em;margin:6px 0}
+      :host([data-design=warm]) .tile .cta{display:inline-block;margin-top:10px;color:var(--ep-accent);font-weight:700}
+      /* Week: day headers and slots with a photo. */
+      :host([data-design=warm]) .day{border:none;padding:10px 0 14px}
+      :host([data-design=warm]) .day.today{border:none;padding-left:0}
+      :host([data-design=warm]) .day-head strong{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--ep-muted)}
+      :host([data-design=warm]) .day.today .day-head strong{color:var(--ep-accent)}
+      :host([data-design=warm]) .badge{background:var(--ep-accent);color:var(--ep-on-accent)}
+      :host([data-design=warm]) .slot button.slot-main{border:none;border-radius:20px;background:var(--ep-surface);box-shadow:var(--ep-shadow);padding:10px 14px}
+      :host([data-design=warm]) .slot.filled button.slot-main{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center}
+      :host([data-design=warm]) .slot-main .thumb{width:64px;height:64px;border-radius:14px;object-fit:cover;background:var(--ep-surface-2)}
+      :host([data-design=warm]) .slot-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+      :host([data-design=warm]) .slot.empty button.slot-main{background:transparent;box-shadow:none;border:2px dashed var(--ep-edge)}
+      :host([data-design=warm]) .slot button.slot-check{border:none;border-radius:20px;background:var(--ep-surface);box-shadow:var(--ep-shadow);color:var(--ep-muted)}
+      :host([data-design=warm]) .slot button.slot-check[aria-pressed=true]{background:var(--ep-herb);color:#fff}
+      :host([data-design=warm]) .slot:not(.filled) .thumb{display:none}
+      /* Recipes: photo cards. */
+      :host([data-design=warm]) .recipe-grid{gap:18px}
+      :host([data-design=warm]) .recipe-card{border:none;border-radius:24px;background:var(--ep-surface);box-shadow:var(--ep-shadow);transition:transform .15s,box-shadow .15s}
+      :host([data-design=warm]) .recipe-card:hover{transform:translateY(-2px);box-shadow:var(--ep-shadow-lg)}
+      :host([data-design=warm]) .recipe-media{aspect-ratio:4/3;background:linear-gradient(135deg,#f0c9a6,#e4a17a)}
+      :host([data-design=warm]) .recipe-media::after{background:linear-gradient(180deg,transparent 55%,#1d120c33)}
+      :host([data-design=warm]) .recipe-info{padding:14px 16px 16px}
+      :host([data-design=warm]) .recipe-info h3{font-size:19px;line-height:1.25}
+      :host([data-design=warm]) .bubble{background:color-mix(in srgb,var(--ep-surface) 92%,transparent);border:none;color:var(--ep-text)}
+      :host([data-design=warm]) .tag{background:var(--ep-surface-2);color:var(--ep-text);font-weight:600;padding:2px 10px}
+      :host([data-design=warm]) .tag.category{background:color-mix(in srgb,var(--ep-accent) 15%,var(--ep-surface));color:var(--ep-accent-2)}
+      :host([data-design=warm]) .tag.auto{border-color:color-mix(in srgb,var(--ep-herb) 45%,transparent);color:var(--ep-herb)}
+      :host([data-design=warm]) .tag-filter button{background:var(--ep-surface);border-color:var(--ep-edge)}
+      :host([data-design=warm]) .tag-filter button[aria-pressed=true]{background:var(--ep-text);color:var(--ep-bg);border-color:transparent}
+      /* Detail and dialogs. */
+      :host([data-design=warm]) .hero{border-radius:22px;height:min(46vw,300px)}
+      :host([data-design=warm]) dialog{background:var(--ep-surface);border:none;border-radius:26px;box-shadow:var(--ep-shadow-lg);padding:20px}
+      :host([data-design=warm]) dialog::backdrop{background:#1d120c8c;backdrop-filter:blur(3px)}
+      :host([data-design=warm]) ul.ingredients{padding-left:0;list-style:none}
+      :host([data-design=warm]) ul.ingredients li:not(.section){padding:9px 0;margin:0;border-bottom:1px solid var(--ep-edge)}
+      :host([data-design=warm]) .cook-note{background:color-mix(in srgb,var(--ep-honey) 14%,var(--ep-surface))}
+      /* Shopping list. */
+      :host([data-design=warm]) .check{padding:12px 4px;border-color:var(--ep-edge)}
+      :host([data-design=warm]) .check input{accent-color:var(--ep-herb)}
+      :host([data-design=warm]) input[type=checkbox]{accent-color:var(--ep-accent)}
+      /* Cooking mode: a calm cream screen with big type. */
+      :host([data-design=warm]) dialog.cook,:host([data-design=warm]) dialog.cook[open]{background:var(--ep-bg);border-radius:0;padding:0}
+      :host([data-design=warm]) .cook-head{border:none;background:var(--ep-surface);box-shadow:0 1px 0 var(--ep-edge)}
+      :host([data-design=warm]) .cook-progress span{height:6px;background:var(--ep-edge)}
+      :host([data-design=warm]) .cook-step{font-weight:500;letter-spacing:-.01em}
+      :host([data-design=warm]) .cook-nav{border:none;background:var(--ep-surface);box-shadow:0 -1px 0 var(--ep-edge)}
+      :host([data-design=warm]) .cook-nav button{border-radius:20px}
+      :host([data-design=warm]) .cook-side{background:var(--ep-surface)!important;box-shadow:var(--ep-shadow)}
+      :host([data-design=warm]) .timer{background:var(--ep-surface);box-shadow:var(--ep-shadow)}
+      :host([data-design=warm]) .timer-start{background:color-mix(in srgb,var(--ep-accent) 10%,var(--ep-surface));border-color:color-mix(in srgb,var(--ep-accent) 35%,transparent);color:var(--ep-accent-2)}
+      :host([data-design=warm]) .cook-banner{background:var(--ep-surface);border:none;box-shadow:var(--ep-shadow);border-left:5px solid var(--ep-accent)}
+      :host([data-design=warm]) .ing-row,:host([data-design=warm]) .amount-row{border:none;border-radius:18px;box-shadow:var(--ep-shadow)}
+      .fav{position:absolute;left:12px;top:12px;z-index:1;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;font-size:22px;line-height:1;
+        background:color-mix(in srgb,var(--card-background-color,#fff) 90%,transparent);border:none;box-shadow:0 2px 8px #0004;color:var(--secondary-text-color)}
+      .fav[aria-pressed=true]{color:#e8a20c}
+      :host([data-design=warm]) .recipe-info .actions{gap:6px}
+      :host([data-design=warm]) .recipe-info .actions button{min-height:38px;padding:6px 14px;font-size:14px;background:var(--ep-surface-2);border-color:transparent}
+      :host([data-design=warm]) .recipe-info .actions button.danger{background:transparent;color:var(--ep-tomato);margin-left:auto}
+      .cook-side{margin-top:8px;padding:12px 16px;border-radius:18px}.cook-side h3{margin-top:4px}
+      dialog.cook .cook-timers{padding:10px max(16px,calc((100% - 820px)/2)) 0}
+      @media(max-width:450px){:host([data-design=warm]) ha-card{padding:14px;border-radius:22px}:host([data-design=warm]) .tile strong{font-size:23px}}
     `;

@@ -50,6 +50,12 @@ RECIPES = [
 ]
 
 
+STEPS = {'Linsensuppe': ['Zwiebel und Karotten fein würfeln.', 'Für die Suppe:',
+                         'Zwiebel in 2 EL Olivenöl 3 Minuten glasig anschwitzen.',
+                         '250 g rote Linsen und 1 l Gemüsebrühe dazugeben und 15 Minuten köcheln lassen.',
+                         'Mit Salz, Pfeffer und etwas Zitrone abschmecken.']}
+
+
 def fixture():
     model, nutrition = load()
     state = model.initial_state()
@@ -61,14 +67,17 @@ def fixture():
 
     for name, servings, minutes, items in RECIPES:
         before = set(state['recipes'])
-        change('save_recipe', {'name': name, 'servings': servings, 'minutes': minutes, 'steps': ['Zubereiten.'],
+        change('save_recipe', {'name': name, 'servings': servings, 'minutes': minutes, 'steps': STEPS.get(name, ['Zubereiten.']),
                                'ingredients': [{'name': n, 'quantity': q or '', 'unit': u} for n, q, u in items]})
         ids[name] = (set(state['recipes']) - before).pop()
     change('set_tags', {'items': [{'id': ids[name], 'category': category, 'tags': tags} for name, category, tags in (
         ('Hähnchen-Curry mit Reis', 'Reis & Getreide', ['Mealprep']), ('Linsensuppe', 'Suppe & Eintopf', ['Winter']),
         ('Ofengemüse mit Feta', 'Auflauf & Ofen', []), ('Spaghetti Bolognese', 'Nudeln', ['Kinder']),
         ('Griechischer Salat', 'Salat', ['Sommer']), ('Kartoffel-Lauch-Auflauf', 'Auflauf & Ofen', ['Kinder']))]})
+    # The picture of today's dish; real recipes use uploaded images, the tool uses the bundled illustration.
+    state['recipes'][ids['Griechischer Salat']]['image'] = '/essensplan_static/recipe-placeholder.svg'
     change('favorite', {'id': ids['Linsensuppe'], 'favorite': True})
+    change('recipe_feedback', {'id': ids['Linsensuppe'], 'note': 'Mit einem Spritzer Zitrone servieren.', 'rating': 5})
     change('set_meal', {'date': '2026-10-12', 'slot': 1, 'recipe_id': ids['Hähnchen-Curry mit Reis'], 'servings': 2,
                         'cook_servings': 6, 'leftover': {'date': '2026-10-14', 'slot': 0, 'servings': 2}})
     change('mark_cooked', {'date': '2026-10-12', 'slot': 1, 'cooked': True})

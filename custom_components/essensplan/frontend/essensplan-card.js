@@ -32,6 +32,9 @@ class EssensplanCard extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
+    // Warm kitchen look by default, light or dark like the HA theme; `design: ha` keeps the HA theme colors.
+    this.dataset.design = this.config?.design === 'ha' ? 'ha' : 'warm';
+    this.toggleAttribute('data-dark', Boolean(hass.themes?.darkMode));
     const sensor = Object.values(hass.states).find(s => s.attributes.essensplan === true);
     const token = sensor?.last_updated;
     if (!this.data || token !== this._token) { this._token = token; this.load(); }

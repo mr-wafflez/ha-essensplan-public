@@ -7,9 +7,9 @@ export const planMethods = {
     return `<div class="meals">${Array.from({length:count},(_,slot)=>{
       const {meal, recipe} = this.recipeFor(stamp, slot);
       return `<button class="tile" id="${slot ? `today-${slot}` : 'today'}" data-today-slot="${slot}" aria-label="Gericht ${slot+1}: ${esc(recipe?.name || 'Heute noch nichts geplant')}. ${recipe ? 'Tippen für Rezept, gedrückt halten für Wochenplan.' : 'Tippen, um ein Gericht auszuwählen.'}">
-      ${recipe?.image ? `<img class="hero" alt="" src="${esc(recipe.image)}">` : '<span class="emoji" aria-hidden="true">🍽️</span>'}
-      <small>${esc(this.config.title || 'Heute auf dem Tisch')} · ${esc(labelDate(stamp))}${count>1?` · Gericht ${slot+1}`:''}</small>
-      <strong>${esc(recipe?.name || 'Noch nichts geplant')}</strong>${meal ? `<small>${esc(meal.servings)} Portionen${meal.prepared_from?' · '+esc(this.prepLabel(meal.prepared_from)):''}</small>` : ''}<span class="cta">${meal ? 'Rezept öffnen ›' : 'Gericht auswählen ›'}</span></button>`;
+      <span class="tile-media${recipe?.image?'':' empty'}" aria-hidden="true">${recipe?.image ? `<img class="hero" alt="" src="${esc(recipe.image)}">` : '<span class="emoji">🍽️</span>'}</span>
+      <span class="tile-text"><small>${esc(this.config.title || 'Heute auf dem Tisch')} · ${esc(labelDate(stamp))}${count>1?` · Gericht ${slot+1}`:''}</small>
+      <strong>${esc(recipe?.name || 'Noch nichts geplant')}</strong>${meal ? `<small>${esc(meal.servings)} Portionen${meal.prepared_from?' · '+esc(this.prepLabel(meal.prepared_from)):''}</small>` : ''}<span class="cta">${meal ? 'Rezept öffnen ›' : 'Gericht auswählen ›'}</span></span></button>`;
     }).join('')}</div>`;
   },
   prepLabel(source) {
@@ -93,7 +93,7 @@ export const planMethods = {
     else if (meal.cook_servings) notes.push(`${pretty(Number(meal.cook_servings))} Portionen ${meal.cooked?'gekocht':'zum Kochen geplant'}`);
     if (spare > 0) notes.push(`${pretty(spare)} Portionen noch nicht verplant`);
     const check = meal.cooked ? 'Gekocht · Rückgängig' : 'Als gekocht markieren';
-    return `<div class="slot filled${meal.cooked?' cooked':''}"><button type="button" class="slot-main" data-slot-open="${stamp}" data-slot="${slot}" aria-label="${esc(label)}: ${esc(recipe.name)}. Tippen zum Ändern">${title}<strong>${esc(recipe.name)}</strong><small>${esc(notes.join(' · '))}</small></button>${
+    return `<div class="slot filled${meal.cooked?' cooked':''}"><button type="button" class="slot-main" data-slot-open="${stamp}" data-slot="${slot}" aria-label="${esc(label)}: ${esc(recipe.name)}. Tippen zum Ändern"><img class="thumb" alt="" loading="lazy" src="${esc(recipe.image || '/essensplan_static/recipe-placeholder.svg')}"><span class="slot-text">${title}<strong>${esc(recipe.name)}</strong><small>${esc(notes.join(' · '))}</small></span></button>${
       !meal.prepared_from && stamp <= this.data.today ? `<button type="button" class="slot-check" data-cooked="${stamp}" data-slot="${slot}" aria-pressed="${Boolean(meal.cooked)}" aria-label="${check}" title="${check}">✓</button>` : ''}</div>`;
   },
   openSlotDialog(date, slot, trigger) {

@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.20.0
+
+- **Kochmodus in Home Assistant:** Schritt, Häkchen, Portionen und eigene Mengen liegen in Home Assistant. Nach einem Neuladen geht es an derselben Stelle weiter, und alle Geräte zeigen denselben Schritt. **✕** pausiert nur; **Weiter kochen** in der Karte führt zurück.
+- **Timer:** Zeiten aus dem Schritttext („15 Minuten köcheln“) starten mit einem Tipp; eigene Timer über **⏱ +**. Sie laufen in Home Assistant weiter, klingeln im Kochmodus und lösen das Ereignis `essensplan_timer_finished` aus. Benachrichtigungsdienste sind optional in den Integrationsoptionen wählbar.
+- **Sprachsteuerung mit Assist:** „Nächster Schritt“, „Schritt wiederholen“, „Wie viel Hackfleisch brauche ich?“, „Schritt-Timer starten“, „Kochtimer zehn Minuten“, „Wie lange noch?“.
+- **Sensor „Essensplan Kochmodus“** mit aktivem Gericht, Schritt und Timern für eigene Automationen.
+- **Fehlt:** Beim Bereitlegen setzt **Fehlt** die Zutat mit Menge auf die Einkaufsliste dieser Woche.
+- **Fertig-Dialog:** Bewertung, Notiz fürs nächste Mal (erscheint beim nächsten Kochen), Foto als Rezeptbild, als gekocht markieren, Reste einplanen.
+- **Abschnitte:** Zeilen wie „Für die Soße:“ gliedern Zutaten und Zubereitung; sie zählen nicht als Schritt und nicht für Einkauf oder Nährwerte.
+- **Mengen im Zubereitungstext** rechnen mit den Portionen mit (markiert).
+- **Tablet quer** mit Schritt und Zutaten nebeneinander; Schriftgröße in drei Stufen; **mehrere Gerichte gleichzeitig** mit Umschalter.
+- **Neues Design:** warme Farben, große Rezeptbilder, das heutige Gericht als Bildkarte, Vorschaubilder im Wochenplan, Favorit-Stern auf dem Bild; hell und dunkel passend zum HA-Theme. `design: ha` in der Kartenkonfiguration behält die Farben des HA-Themes.
+
 ## 0.19.2
 
 - **Kochmodus per Link:** `cook=1` in der Adresse der Rezeptansicht (z. B. `/essensplan-plan/rezept?from=today&cook=1`) öffnet den Kochmodus direkt, etwa von einem Knopf im Tablet-Dashboard.
