@@ -1,10 +1,10 @@
-/* Essensplan 0.19.1 – bundled with the integration; no CDN or build step. */
-import {esc, offsetDay, monday} from './card/util.mjs?v=0.19.1';
-import {CARD_STYLES} from './card/styles.mjs?v=0.19.1';
-import {planMethods} from './card/plan.mjs?v=0.19.1';
-import {recipesMethods} from './card/recipes.mjs?v=0.19.1';
-import {nutritionMethods} from './card/nutrition.mjs?v=0.19.1';
-import {shoppingMethods} from './card/shopping.mjs?v=0.19.1';
+/* Essensplan 0.19.2 – bundled with the integration; no CDN or build step. */
+import {esc, offsetDay, monday} from './card/util.mjs?v=0.19.2';
+import {CARD_STYLES} from './card/styles.mjs?v=0.19.2';
+import {planMethods} from './card/plan.mjs?v=0.19.2';
+import {recipesMethods} from './card/recipes.mjs?v=0.19.2';
+import {nutritionMethods} from './card/nutrition.mjs?v=0.19.2';
+import {shoppingMethods} from './card/shopping.mjs?v=0.19.2';
 
 class EssensplanCard extends HTMLElement {
   constructor() {
@@ -163,6 +163,7 @@ class EssensplanCard extends HTMLElement {
       `<button type="button" data-mode="${key}"${active===key?' aria-current="page"':''}><span class="ico" aria-hidden="true">${icon}</span><span>${label}</span></button>`).join('')}</nav>` : '';
     this.shadowRoot.innerHTML = `<style>${CARD_STYLES}</style><ha-card>${nav}<div id="error" role="alert">${esc(this._error)}</div>${this._notice?`<p role="status" tabindex="-1">${esc(this._notice)}</p>`:''}${body}</ha-card>`;
     this.bind();
+    this.autoCook(mode);
   }
   bind() {
     const root=this.shadowRoot;

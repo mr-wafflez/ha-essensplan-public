@@ -544,6 +544,14 @@ const assert = require('node:assert/strict');
  // Route navigation retains the chosen date and uses real HA location changes.
  await page.evaluate(()=>{card.setConfig({mode:'today',detail_path:'/lovelace/rezept',week_path:'/lovelace/essen'});card._mode=null;card.render();});
  await card.locator('#today').click();assert.match(page.url(),/\/lovelace\/rezept\?meal_date=2026-10-15&from=today$/);
+ // `cook=1` in the detail route opens the cooking mode once and leaves the URL without it.
+ await page.evaluate(()=>{history.replaceState(null,'','/lovelace/rezept?meal_date=2026-10-15&from=today&cook=1');card.setConfig({mode:'detail'});card._mode=null;card.render();});
+ await card.locator('dialog.cook').waitFor();
+ assert.match(page.url(),/\/lovelace\/rezept\?meal_date=2026-10-15&from=today$/);
+ await card.locator('[data-cook-close]').click();
+ await card.locator('dialog.cook').waitFor({state:'detached'});
+ await page.evaluate(()=>card.render());
+ assert.equal(await card.locator('dialog.cook').count(),0,'closing the cooking mode does not reopen it');
  // Two independently planned meals, per-slot navigation and scaled portions.
  await page.evaluate(()=>{
   state.meals_per_day=2;

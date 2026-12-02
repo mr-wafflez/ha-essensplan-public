@@ -281,6 +281,8 @@ week_path: /essensplan-plan/woche
 
 Dazu das unten beschriebene eigene Dashboard mit URL `essensplan-plan` erstellen. Wenn du andere Dashboard-/View-Pfade verwendest, die beiden Pfade anpassen. Die ausgewählte Mahlzeit wird als `meal_date=YYYY-MM-DD` und ab dem zweiten Platz zusätzlich mit `meal_slot=1` usw. in der lokalen URL mitgegeben (Zählung ab 0).
 
+Ein Link auf die Rezeptansicht mit zusätzlich `cook=1` öffnet gleich den Kochmodus, zum Beispiel `/essensplan-plan/rezept?from=today&cook=1` für das heutige Gericht. So kann ein Knopf im eigenen Dashboard direkt mit dem Kochen starten. Der Zusatz wird danach aus der Adresse entfernt; schließt du den Kochmodus, bleibt die Rezeptansicht offen.
+
 Ohne `detail_path` und `week_path` öffnet sich die jeweilige Ansicht direkt in derselben Karte. Die Navigation oben in der Karte erlaubt die Bedienung auch ohne langes Drücken. Ein eigener Essensplan-Editor im visuellen Karteneditor ist noch nicht enthalten; die Kartenkonfiguration erfolgt per YAML.
 
 ## Fertiges Dashboard

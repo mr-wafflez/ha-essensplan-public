@@ -1,7 +1,8 @@
 # Änderungen
 
-## 0.19.1
+## 0.19.2
 
+- **Kochmodus per Link:** `cook=1` in der Adresse der Rezeptansicht (z. B. `/essensplan-plan/rezept?from=today&cook=1`) öffnet den Kochmodus direkt, etwa von einem Knopf im Tablet-Dashboard.
 - **Kochmodus:** In den Rezeptdetails öffnet **👩‍🍳 Kochmodus** eine bildschirmfüllende Ansicht. Zuerst die Zutaten zum Abhaken, dann ein Zubereitungsschritt pro Bildschirm in großer Schrift mit den Zutaten, die im Schritt vorkommen. Weiter per Knopf, Wischen oder Pfeiltaste; **Fertig** markiert ein geplantes Gericht als gekocht. Der Bildschirm bleibt beim Kochen an (Screen Wake Lock).
 - **Portionen anpassen:** In Rezeptdetails und Kochmodus rechnen **−**/**+** die Zutatenmengen für die gewünschten Portionen um, ohne Plan oder Einkaufsliste zu ändern.
 - **Vorhandene Menge eintragen:** Im Kochmodus die Menge einer Zutat antippen und eintragen, wie viel da ist. **Rest anpassen** rechnet alle Zutaten im selben Verhältnis um, **Nur diese Zutat** ändert nur diese eine Menge. Rezept, Plan und Einkaufsliste bleiben unverändert.

@@ -1,5 +1,5 @@
 /* Today, week plan, slot actions and recipe detail. Mixed into the card class. */
-import {esc, offsetDay, labelDate, pretty} from './util.mjs?v=0.19.1';
+import {esc, offsetDay, labelDate, pretty} from './util.mjs?v=0.19.2';
 
 export const planMethods = {
   todayHTML() {
@@ -180,6 +180,18 @@ export const planMethods = {
       const words = norm(i.name).split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4);
       return words.some(w => text.includes(w.length > 5 ? w.slice(0, -1) : w));
     });
+  },
+  autoCook(mode) {
+    // `cook=1` in the detail route opens the cooking mode directly, e.g. from a dashboard button.
+    if (mode !== 'detail') return;
+    const params = new URLSearchParams(location.search);
+    if (params.get('cook') !== '1') return;
+    const button = this.shadowRoot.querySelector('[data-cook]:not([disabled])');
+    if (!button) return;
+    params.delete('cook');
+    const query = params.toString();
+    history.replaceState(history.state, '', location.pathname+(query?`?${query}`:'')+(location.hash||''));
+    this.openCookMode(button);
   },
   openCookMode(trigger) {
     const {meal, direct, r, base, stamp, slot} = this.detailContext();
