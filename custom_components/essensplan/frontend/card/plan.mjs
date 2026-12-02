@@ -1,5 +1,5 @@
 /* Today, week plan, slot actions and recipe detail. Mixed into the card class. */
-import {esc, offsetDay, labelDate, pretty} from './util.mjs?v=0.18.0';
+import {esc, offsetDay, labelDate, pretty} from './util.mjs?v=0.19.2';
 
 export const planMethods = {
   todayHTML() {
@@ -140,19 +140,179 @@ export const planMethods = {
     root.append(dialog);
     dialog.showModal();
   },
-  detailHTML() {
-    const back = '<div class="actions back-row"><button type="button" data-back>← Zurück</button></div>';
-    const stamp = this._selectedDate || new URLSearchParams(location.search).get('meal_date') || this.data.today;
-    const slot = this._selectedSlot ?? Number(new URLSearchParams(location.search).get('meal_slot') || 0);
+  detailContext() {
+    const params = new URLSearchParams(location.search);
+    const stamp = this._selectedDate || params.get('meal_date') || this.data.today;
+    const slot = this._selectedSlot ?? Number(params.get('meal_slot') || 0);
     const {meal,recipe} = this.recipeFor(stamp, slot);
     const direct = this._recipeId ? this.data.recipes[this._recipeId] : null;
     const r = direct || recipe;
-    if (!r) return `${back}<h2>Noch kein Gericht geplant</h2><p>Wähle im Wochenplan ein Rezept aus.</p>`;
+    if (!r) return {stamp, slot, meal, direct, r};
     const servings = direct ? Number(r.servings) : Number(meal.servings);
-    const factor = Number(meal?.cook_servings || servings)/Number(r.servings);
-    return `${back}${r.image?`<img class="hero" src="${esc(r.image)}" alt="${esc(r.name)}">`:''}<h2>${esc(r.name)}</h2><p class="muted">${pretty(servings)} Portionen${direct?'':` · ${esc(labelDate(stamp))}${this.slotCount(stamp)>1?` · Gericht ${slot+1}`:''}`}</p>
-      ${meal?.prepared_from?`<p>${esc(this.prepLabel(meal.prepared_from))}.</p>`:meal?.cook_servings?`<p>Zutaten für insgesamt ${esc(meal.cook_servings)} Kochportionen.</p>`:''}
-      <h3>Zutaten</h3><ul>${(r.ingredients.length ? r.ingredients.map(i=>`<li>${i.quantity == null ? esc(i.name) : `${pretty(Number(i.quantity)*factor)} ${esc(i.unit)} ${esc(i.name)}`}</li>`).join('') : '<li>Keine Zutaten eingetragen</li>')}</ul>
-      <h3>Zubereitung</h3>${r.steps.length ? '' : '<p>Keine Zubereitung eingetragen.</p>'}<ol>${r.steps.map(s=>`<li>${esc(s).replace(/\n/g,'<br>')}</li>`).join('')}</ol><p class="hint">Mengen sind auf die geplanten Portionen skaliert. Zeit- oder Mengenangaben im Zubereitungstext werden nicht automatisch umgeschrieben.</p>`;
+    const base = direct ? servings : Number(meal?.cook_servings || servings);
+    // A portion change only affects this view; the plan stays untouched.
+    const key = `${direct ? r.id : `${stamp}/${slot}/${r.id}`}@${base}`;
+    if (this._portionKey !== key) { this._portionKey = key; this._portions = base; }
+    return {stamp, slot, meal, direct, r, servings, base, portions:this._portions, factor:this._portions/Number(r.servings)};
+  },
+  amountHTML(i, factor) {
+    return i.quantity == null ? esc(i.name) : `<b>${pretty(Number((Number(i.quantity)*factor).toFixed(3)))} ${esc(i.unit)}</b> ${esc(i.name)}`;
+  },
+  portionHTML(portions, base) {
+    return `<div class="portions" role="group" aria-label="Portionen anpassen"><button type="button" data-portion="-1" aria-label="Eine Portion weniger"${portions<=1?' disabled':''}>−</button>
+      <output aria-live="polite"><b>${pretty(portions)}</b> Portionen</output><button type="button" data-portion="1" aria-label="Eine Portion mehr"${portions>=100?' disabled':''}>+</button>
+      ${portions!==base?`<button type="button" class="link" data-portion="reset">Zurück auf ${pretty(base)}</button>`:''}</div>`;
+  },
+  detailHTML() {
+    const back = '<div class="actions back-row"><button type="button" data-back>← Zurück</button></div>';
+    const {stamp, slot, meal, direct, r, servings, base, portions, factor} = this.detailContext();
+    if (!r) return `${back}<h2>Noch kein Gericht geplant</h2><p>Wähle im Wochenplan ein Rezept aus.</p>`;
+    return `${back}${r.image?`<img class="hero" src="${esc(r.image)}" alt="${esc(r.name)}">`:''}<h2>${esc(r.name)}</h2><p class="muted">${pretty(servings)} Portionen geplant${direct?'':` · ${esc(labelDate(stamp))}${this.slotCount(stamp)>1?` · Gericht ${slot+1}`:''}`}</p>
+      ${meal?.prepared_from&&!direct?`<p>${esc(this.prepLabel(meal.prepared_from))}.</p>`:meal?.cook_servings&&!direct?`<p>Kochmenge: insgesamt ${esc(meal.cook_servings)} Portionen.</p>`:''}
+      <div class="cook-bar">${this.portionHTML(portions, base)}<button type="button" class="primary" data-cook${r.steps.length||r.ingredients.length?'':' disabled'}>👩‍🍳 Kochmodus</button></div>
+      <h3>Zutaten</h3><ul class="ingredients">${(r.ingredients.length ? r.ingredients.map(i=>`<li>${this.amountHTML(i, factor)}</li>`).join('') : '<li>Keine Zutaten eingetragen</li>')}</ul>
+      <h3>Zubereitung</h3>${r.steps.length ? '' : '<p>Keine Zubereitung eingetragen.</p>'}<ol>${r.steps.map(s=>`<li>${esc(s).replace(/\n/g,'<br>')}</li>`).join('')}</ol><p class="hint">Die Mengen passen sich den gewählten Portionen an. Das ändert nicht den Plan. Zeit- oder Mengenangaben im Zubereitungstext werden nicht automatisch umgeschrieben.</p>`;
+  },
+  stepIngredients(step, ingredients) {
+    const norm = v => v.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('de');
+    const text = norm(step);
+    return ingredients.filter(i => {
+      const words = norm(i.name).split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4);
+      return words.some(w => text.includes(w.length > 5 ? w.slice(0, -1) : w));
+    });
+  },
+  autoCook(mode) {
+    // `cook=1` in the detail route opens the cooking mode directly, e.g. from a dashboard button.
+    if (mode !== 'detail') return;
+    const params = new URLSearchParams(location.search);
+    if (params.get('cook') !== '1') return;
+    const button = this.shadowRoot.querySelector('[data-cook]:not([disabled])');
+    if (!button) return;
+    params.delete('cook');
+    const query = params.toString();
+    history.replaceState(history.state, '', location.pathname+(query?`?${query}`:'')+(location.hash||''));
+    this.openCookMode(button);
+  },
+  openCookMode(trigger) {
+    const {meal, direct, r, base, stamp, slot} = this.detailContext();
+    if (!r) return;
+    this.shadowRoot.querySelector('dialog.cook')?.remove();
+    const pages = r.steps.length + 1;
+    let page = 0, lock = null;
+    const checked = new Set();
+    const dialog = document.createElement('dialog');
+    dialog.className = 'cook';
+    dialog.setAttribute('aria-label', `Kochmodus: ${r.name}`);
+    const wake = async () => {
+      try { if (navigator.wakeLock && document.visibilityState === 'visible' && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener?.('release', () => { lock = null; }); } } catch { lock = null; }
+    };
+    const onVisible = () => { if (dialog.open) wake(); };
+    const draw = () => {
+      const factor = this._portions / Number(r.servings);
+      const line = (i, idx) => {
+        if (i.quantity == null) return `<span>${esc(i.name)}</span>`;
+        const own = overrides.has(idx);
+        return `<span><button type="button" class="amt${own?' own':''}" data-amt="${idx}" aria-label="Menge von ${esc(i.name)} ändern: ${pretty(qty(i, idx, factor))} ${esc(i.unit)}">${pretty(qty(i, idx, factor))} ${esc(i.unit)}</button> ${esc(i.name)}${own?' <small class="adj">angepasst</small>':''}</span>`;
+      };
+      const list = (items, tick) => `<ul class="cook-list">${items.map(i => {
+        const idx = r.ingredients.indexOf(i);
+        return tick ? `<li><label><input type="checkbox" data-tick="${idx}"${checked.has(idx)?' checked':''}>${line(i, idx)}</label></li>` : `<li>${line(i, idx)}</li>`;
+      }).join('')}</ul>`;
+      let body;
+      if (page === 0) {
+        body = `<p class="cook-kicker">Vorbereitung</p><h2>Zutaten bereitlegen</h2>${r.ingredients.length ? list(r.ingredients, true) : '<p>Keine Zutaten eingetragen.</p>'}`;
+      } else {
+        const step = r.steps[page - 1];
+        const used = this.stepIngredients(step, r.ingredients);
+        body = `<p class="cook-kicker">Schritt ${page} von ${pages - 1}</p><p class="cook-step">${esc(step).replace(/\n/g,'<br>')}</p>${used.length ? `<h3>Dafür brauchst du</h3>${list(used, false)}` : ''}
+          <details class="cook-all"><summary>Alle Zutaten</summary>${list(r.ingredients, false)}</details>`;
+      }
+      const last = page === pages - 1;
+      const done = !direct && meal && !meal.cooked;
+      dialog.innerHTML = `<header class="cook-head"><div><small>Kochmodus</small><strong>${esc(r.name)}</strong></div>${this.portionHTML(this._portions, base)}<button type="button" class="cook-close" data-cook-close aria-label="Kochmodus beenden">✕</button></header>
+        <div class="cook-progress" aria-hidden="true">${Array.from({length:pages},(_,i)=>`<span class="${i<page?'done':i===page?'now':''}"></span>`).join('')}</div>
+        <section class="cook-body" aria-live="polite">${body}</section>
+        <footer class="cook-nav"><button type="button" data-cook-step="-1"${page?'':' disabled'}>← Zurück</button>
+        ${last ? `<button type="button" class="primary" data-cook-finish>${done?'Fertig · als gekocht markieren':'Fertig'}</button>` : `<button type="button" class="primary" data-cook-step="1">${page?'Nächster Schritt':'Los geht’s'} →</button>`}</footer>`;
+      dialog.querySelectorAll('[data-portion]').forEach(b => b.onclick = () => { this.setPortions(b.dataset.portion, base); draw(); });
+      dialog.querySelectorAll('[data-tick]').forEach(b => b.onchange = () => { const n = Number(b.dataset.tick); b.checked ? checked.add(n) : checked.delete(n); });
+      dialog.querySelectorAll('[data-amt]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); editAmount(Number(b.dataset.amt), b); });
+      dialog.querySelectorAll('[data-cook-step]').forEach(b => b.onclick = () => go(Number(b.dataset.cookStep)));
+      dialog.querySelector('[data-cook-close]').onclick = () => dialog.close();
+      const finish = dialog.querySelector('[data-cook-finish]');
+      if (finish) finish.onclick = () => { dialog.close(); if (done) this.change('mark_cooked', {date:stamp, slot, cooked:true}); };
+      dialog.querySelector('.cook-body').scrollTop = 0;
+    };
+    const overrides = new Map();
+    const qty = (i, idx, factor) => overrides.has(idx) ? overrides.get(idx) : Number((Number(i.quantity) * factor).toFixed(3));
+    const editAmount = (idx, trigger) => {
+      const i = r.ingredients[idx];
+      const factor = this._portions / Number(r.servings);
+      const now = qty(i, idx, factor);
+      const box = document.createElement('dialog');
+      box.className = 'amount-edit';
+      box.innerHTML = `<form method="dialog"><h3>Wie viel ${esc(i.name)} hast du?</h3>
+        <label for="amount-input">Vorhandene Menge${i.unit?` in ${esc(i.unit)}`:''}</label>
+        <input id="amount-input" inputmode="decimal" autocomplete="off" value="${esc(pretty(now))}">
+        <p class="hint">Laut Rezept gerade ${esc(pretty(now))} ${esc(i.unit)}. Gilt nur für diesen Kochmodus.</p>
+        <div class="amount-error" role="alert"></div>
+        <div class="amount-actions"><button type="button" class="primary" data-scale>Rest anpassen</button><button type="button" data-only>Nur diese Zutat</button></div>
+        <div class="amount-actions">${overrides.has(idx)?'<button type="button" data-undo>Zurücksetzen</button>':''}<button type="button" data-cancel>Abbrechen</button></div></form>`;
+      const input = box.querySelector('input');
+      const read = () => {
+        const v = Number(String(input.value).trim().replace(/\s/g, '').replace(',', '.'));
+        if (!Number.isFinite(v) || v <= 0 || v > 1000000) { box.querySelector('.amount-error').textContent = 'Bitte eine Menge größer als 0 eingeben.'; input.focus(); return null; }
+        return Number(v.toFixed(3));
+      };
+      const done = () => { box.close(); draw(); dialog.querySelector(`[data-amt="${idx}"]`)?.focus(); };
+      box.querySelector('[data-scale]').onclick = () => {
+        const v = read(); if (v == null) return;
+        // Scale everything by the share that is available; other own amounts stay as entered.
+        overrides.delete(idx);
+        const base = Number(i.quantity) * factor;
+        this._portions = Math.min(100, Math.max(0.1, Number((this._portions * v / base).toFixed(3))));
+        done();
+      };
+      box.querySelector('[data-only]').onclick = () => { const v = read(); if (v == null) return; overrides.set(idx, v); done(); };
+      box.querySelector('[data-undo]')?.addEventListener('click', () => { overrides.delete(idx); done(); });
+      box.querySelector('[data-cancel]').onclick = () => box.close();
+      box.querySelector('form').onsubmit = e => { e.preventDefault(); box.querySelector('[data-scale]').click(); };
+      box.addEventListener('close', () => { box.remove(); if (trigger.isConnected) trigger.focus(); });
+      dialog.append(box);
+      box.showModal();
+      input.select();
+    };
+    const go = d => { const next = Math.min(pages - 1, Math.max(0, page + d)); if (next !== page) { page = next; draw(); } };
+    let sx = null, sy = 0;
+    dialog.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { sx = e.clientX; sy = e.clientY; } });
+    dialog.addEventListener('pointerup', e => {
+      if (sx == null) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
+      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5 && !e.target.closest('input,button,summary,dialog.amount-edit')) go(dx < 0 ? 1 : -1);
+    });
+    dialog.addEventListener('keydown', e => { if (e.target.closest('dialog.amount-edit')) return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
+    dialog.addEventListener('close', () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      lock?.release?.().catch(() => {}); lock = null;
+      dialog.remove();
+      // Show the detail view with the portions chosen while cooking.
+      if (!this.shadowRoot.querySelector('dialog')) this.render();
+      this.shadowRoot.querySelector('[data-cook]')?.focus();
+    });
+    draw();
+    this.shadowRoot.append(dialog);
+    dialog.showModal();
+    document.addEventListener('visibilitychange', onVisible);
+    wake();
+  },
+  setPortions(action, base) {
+    const now = Number(this._portions);
+    if (action === 'reset') this._portions = base;
+    else {
+      const step = Number(action);
+      // Fractional plan amounts snap to whole portions on the first step.
+      const next = Number.isInteger(now) ? now + step : (step > 0 ? Math.ceil(now) : Math.floor(now));
+      this._portions = Math.min(100, Math.max(1, next));
+    }
   }
 };
