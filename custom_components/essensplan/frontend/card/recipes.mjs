@@ -1,5 +1,5 @@
 /* Recipe cards, recipe dialogs, images, screenshot import and the editor. Mixed into the card class. */
-import {esc, offsetDay, monday, labelDate, pretty, prepareRecipeImage, ingredientListHTML, stepListHTML} from './util.mjs?v=0.20.1';
+import {esc, offsetDay, monday, labelDate, pretty, prepareRecipeImage, ingredientListHTML, stepListHTML} from './util.mjs?v=0.21.0';
 
 export const recipesMethods = {
   recipeImage(r) {
@@ -112,7 +112,7 @@ export const recipesMethods = {
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
     this.bindRecipeImages(dialog);
     if (!schedule) {
-      dialog.querySelector('[data-plan]').onclick=()=>this.openRecipeDialog(id,trigger,true);
+      dialog.querySelector('[data-plan]').onclick=()=>{dialog.remove();this.openQuickSchedule(id,trigger);};
       const amounts=dialog.querySelector('[data-amounts-detail]');
       if (amounts) amounts.onclick=()=>this.openAmounts(id,trigger);
     } else {
@@ -402,7 +402,7 @@ export const recipesMethods = {
         choose.disabled=true;
         status.textContent='Screenshots werden lokal gelesen …';
         try {
-          ocr=await import('/essensplan_static/recipe-ocr.mjs?v=0.20.1');
+          ocr=await import('/essensplan_static/recipe-ocr.mjs?v=0.21.0');
           const result=await ocr.recognizeRecipe(selected,(page,progress)=>{
             if (active()) status.textContent=`Bild ${page} von ${selected.length} wird lokal gelesen … ${progress} %`;
           },controller.signal);

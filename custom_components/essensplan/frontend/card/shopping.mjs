@@ -1,5 +1,5 @@
 /* Shopping list view and amounts for unmeasured ingredients. Mixed into the card class. */
-import {esc, offsetDay, monday, labelDate} from './util.mjs?v=0.20.1';
+import {esc, offsetDay, monday, labelDate} from './util.mjs?v=0.21.0';
 
 export const shoppingMethods = {
   shoppingHTML() {

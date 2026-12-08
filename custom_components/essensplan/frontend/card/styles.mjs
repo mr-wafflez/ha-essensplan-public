@@ -108,6 +108,14 @@ export const CARD_STYLES = `
       .ocr-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;align-items:start}
       .ocr-columns img{display:block;max-width:100%;max-height:380px;object-fit:contain;border-radius:8px}.ocr-columns textarea{min-height:220px}
       .picker-list{display:grid;gap:8px;margin:12px 0}.picker-list button{text-align:left}
+      .picker-grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
+      .picker-grid>p{grid-column:1/-1}
+      button.pick{display:flex;flex-direction:column;padding:0;border-radius:16px;overflow:hidden;min-width:0}
+      button.pick img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}button.pick span{padding:8px 10px;font-weight:600;overflow-wrap:anywhere}
+      .quick-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:10px 0}
+      button.quick-day{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;border-radius:14px;text-align:left}
+      button.quick-day small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--secondary-text-color)}
+      button.quick-day:disabled{opacity:.5;cursor:default}#dialog-error:empty{display:none}
       dialog{box-sizing:border-box;width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;border:1px solid var(--divider-color,#8885);border-radius:18px;padding:16px;color:var(--primary-text-color,#222);background:var(--card-background-color,#fff)}dialog::backdrop{background:#0008}dialog select{width:100%}.detail-cover{margin-bottom:12px}
       .image-preview{display:block;width:100%;max-height:220px;object-fit:contain;border-radius:12px;margin:10px 0;background:var(--secondary-background-color,#8881)}[hidden]{display:none!important}
       :host{
@@ -122,7 +130,7 @@ export const CARD_STYLES = `
       ha-card{
         color:var(--ep-text);border-radius:26px;border:1px solid var(--ep-edge);
         background:var(--ep-surface);
-        background-image:url("/essensplan_static/kitchen-background.svg?v=0.20.1"),
+        background-image:url("/essensplan_static/kitchen-background.svg?v=0.21.0"),
           radial-gradient(ellipse at top left,#d9a47524,transparent 68%);
         background-size:min(100%,640px) auto,100% 360px;
         background-position:top right,top left;background-repeat:no-repeat;
@@ -154,7 +162,7 @@ export const CARD_STYLES = `
       dialog.cook,dialog.cook[open]{background:var(--primary-background-color,var(--ep-surface));border:none;border-radius:0;box-shadow:none;backdrop-filter:none}
       @supports (color:color-mix(in srgb,white,black)){
         ha-card{
-          background-image:url("/essensplan_static/kitchen-background.svg?v=0.20.1"),
+          background-image:url("/essensplan_static/kitchen-background.svg?v=0.21.0"),
             radial-gradient(ellipse at 2% 0%,color-mix(in srgb,#e6ad7d 20%,transparent),transparent 63%),
             radial-gradient(ellipse at 96% 16%,color-mix(in srgb,#9baa7f 18%,transparent),transparent 65%),
             radial-gradient(ellipse at 5% 100%,color-mix(in srgb,var(--ep-accent) 12%,transparent),transparent 66%);
@@ -248,6 +256,9 @@ export const CARD_STYLES = `
       :host([data-design=warm]) .slot-main .thumb{width:64px;height:64px;border-radius:14px;object-fit:cover;background:var(--ep-surface-2)}
       :host([data-design=warm]) .slot-text{display:flex;flex-direction:column;gap:2px;min-width:0}
       :host([data-design=warm]) .slot.empty button.slot-main{background:transparent;box-shadow:none;border:2px dashed var(--ep-edge)}
+      :host([data-design=warm]) .picker-grid button.pick,:host([data-design=warm]) .quick-days button.quick-day{border-radius:16px;padding:0}
+      :host([data-design=warm]) .quick-days button.quick-day{padding:10px 12px}
+      .picker-grid button.pick,.quick-days button.quick-day{border-radius:16px}
       :host([data-design=warm]) .slot button.slot-check{border:none;border-radius:20px;background:var(--ep-surface);box-shadow:var(--ep-shadow);color:var(--ep-muted)}
       :host([data-design=warm]) .slot button.slot-check[aria-pressed=true]{background:var(--ep-herb);color:#fff}
       :host([data-design=warm]) .slot:not(.filled) .thumb{display:none}

@@ -1,11 +1,11 @@
-/* Essensplan 0.20.1 – bundled with the integration; no CDN or build step. */
-import {esc, offsetDay, monday} from './card/util.mjs?v=0.20.1';
-import {CARD_STYLES} from './card/styles.mjs?v=0.20.1';
-import {planMethods} from './card/plan.mjs?v=0.20.1';
-import {recipesMethods} from './card/recipes.mjs?v=0.20.1';
-import {nutritionMethods} from './card/nutrition.mjs?v=0.20.1';
-import {shoppingMethods} from './card/shopping.mjs?v=0.20.1';
-import {cookMethods} from './card/cook.mjs?v=0.20.1';
+/* Essensplan 0.21.0 – bundled with the integration; no CDN or build step. */
+import {esc, offsetDay, monday} from './card/util.mjs?v=0.21.0';
+import {CARD_STYLES} from './card/styles.mjs?v=0.21.0';
+import {planMethods} from './card/plan.mjs?v=0.21.0';
+import {recipesMethods} from './card/recipes.mjs?v=0.21.0';
+import {nutritionMethods} from './card/nutrition.mjs?v=0.21.0';
+import {shoppingMethods} from './card/shopping.mjs?v=0.21.0';
+import {cookMethods} from './card/cook.mjs?v=0.21.0';
 
 class EssensplanCard extends HTMLElement {
   constructor() {
@@ -233,7 +233,7 @@ class EssensplanCard extends HTMLElement {
     root.querySelectorAll('[data-recipe]').forEach(el=>el.onclick=()=>this.openRecipeDialog(el.dataset.recipe,el));
     root.querySelectorAll('[data-amounts]').forEach(el=>el.onclick=()=>this.openAmounts(el.dataset.amounts,el));
     root.querySelectorAll('[data-ingredients]').forEach(el=>el.onclick=()=>this.openIngredients(el));
-    root.querySelectorAll('[data-schedule]').forEach(el=>el.onclick=()=>this.openRecipeDialog(el.dataset.schedule,el,true));
+    root.querySelectorAll('[data-schedule]').forEach(el=>el.onclick=()=>this.openQuickSchedule(el.dataset.schedule,el));
     root.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>this.editor(el.dataset.edit));
     root.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>{if(window.confirm('Dieses Rezept löschen?'))this.change('delete_recipe',{id:el.dataset.delete});});
     root.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>this.change('complete',{uid:el.dataset.check,completed:el.checked}));
