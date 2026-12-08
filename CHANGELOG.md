@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.22.0
+
+- **Einkaufswoche springt nicht mehr um:** Einplanen ändert die Woche der Einkaufsliste nicht mehr, auch nicht in einer synchronisierten Liste wie Apple Erinnerungen. Die Woche wählst du mit den neuen Pfeilen in der Einkaufsliste. Eine gewählte Woche bleibt, bis sie vorbei ist; danach zeigt die Liste von selbst die aktuelle Woche.
+- Rezeptwahl und Tagesauswahl auf dem Handy: Abstand zu Notch und Home-Leiste, **✕** oben zum Schließen. Überschrift, Suche und Filter bleiben stehen, nur die Rezepte scrollen. Kein blauer Fokusrahmen mehr um die Überschrift.
+
 ## 0.21.0
 
 - **Einplanen mit zwei Tipps:** Freien Platz antippen, dann das Rezept. Das Formular mit Datum, Platz und Portionen entfällt; geplant wird mit den Grundportionen des Rezepts. Portionen und Mealprep bleiben über einen Tipp auf das Gericht erreichbar.

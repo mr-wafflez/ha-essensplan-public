@@ -1,10 +1,13 @@
 /* Shopping list view and amounts for unmeasured ingredients. Mixed into the card class. */
-import {esc, offsetDay, monday, labelDate} from './util.mjs?v=0.21.0';
+import {esc, offsetDay, monday, labelDate} from './util.mjs?v=0.22.0';
 
 export const shoppingMethods = {
   shoppingHTML() {
-    const week = this.data.shopping_week || monday(this.data.today);
-    return `<h2>Einkaufsliste</h2><p class="muted">${esc(labelDate(week))} – ${esc(labelDate(offsetDay(week,6)))}</p>${this.data.shopping.map(i=>`<div class="row"><label class="check ${i.completed?'done':''}" style="flex:1"><input type="checkbox" data-check="${i.uid}" ${i.completed?'checked':''}><span>${esc(i.summary)}</span></label>${i.amount_key?`<button type="button" data-amount="${esc(i.amount_key)}">${i.amount?'Menge ändern':'Menge ergänzen'}</button>`:''}</div>`).join('') || '<p>Noch keine Zutaten. Plane Gerichte für diese Woche.</p>'}<p class="hint">Ergänzte Mengen gelten nur für diese Einkaufswoche. Geänderte Mengen werden wieder offen.</p>`;
+    const week = this.data.shopping_week || monday(this.data.today), current = monday(this.data.today);
+    const title = week === current ? 'Diese Woche' : week === offsetDay(current,7) ? 'Nächste Woche' : 'Einkaufswoche';
+    return `<h2>Einkaufsliste</h2><div class="row shopping-week"><button type="button" data-shopping-shift="-7" aria-label="Vorherige Einkaufswoche"${week<=current?' disabled':''}>←</button>
+      <p><strong>${title}</strong><br><span class="muted">${esc(labelDate(week))} – ${esc(labelDate(offsetDay(week,6)))}</span></p>
+      <button type="button" data-shopping-shift="7" aria-label="Nächste Einkaufswoche">→</button></div>${this.data.shopping.map(i=>`<div class="row"><label class="check ${i.completed?'done':''}" style="flex:1"><input type="checkbox" data-check="${i.uid}" ${i.completed?'checked':''}><span>${esc(i.summary)}</span></label>${i.amount_key?`<button type="button" data-amount="${esc(i.amount_key)}">${i.amount?'Menge ändern':'Menge ergänzen'}</button>`:''}</div>`).join('') || '<p>Noch keine Zutaten. Plane Gerichte für diese Woche.</p>'}<p class="hint">Ergänzte Mengen gelten nur für diese Einkaufswoche. Geänderte Mengen werden wieder offen. Die Liste wechselt nur über die Pfeile; am Montag rückt eine vergangene Woche von selbst weiter.</p>`;
   },
   shoppingAmount(key, trigger) {
     const item=this.data.shopping.find(i=>i.amount_key===key);

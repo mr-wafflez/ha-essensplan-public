@@ -2,7 +2,7 @@
 
 ## Was synchronisiert wird
 
-- Die offene Zutatenliste der im Essensplan ausgewählten Einkaufswoche wird in eine ausgewählte HA-To-do-Liste übertragen.
+- Die offene Zutatenliste der im Essensplan ausgewählten Einkaufswoche wird in eine ausgewählte HA-To-do-Liste übertragen. Die Woche wechselt nur über die Pfeile in der Einkaufsliste oder montags, wenn die gewählte Woche vorbei ist; Einplanen einer anderen Woche ändert die Zielliste nicht.
 - Häkchen und erneutes Öffnen werden in beide Richtungen synchronisiert.
 - Rezept- und Mengenänderungen ersetzen nur die von Essensplan erzeugten Einträge. Weitere Einkäufe werden weder geändert noch gelöscht. Gleichnamige vorhandene Einträge werden nicht automatisch übernommen.
 - Nachträgliche Notizen und Fälligkeitsdaten an bereits gekoppelten Einträgen werden vom Essensplan nicht überschrieben.

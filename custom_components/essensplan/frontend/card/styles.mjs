@@ -108,6 +108,17 @@ export const CARD_STYLES = `
       .ocr-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;align-items:start}
       .ocr-columns img{display:block;max-width:100%;max-height:380px;object-fit:contain;border-radius:8px}.ocr-columns textarea{min-height:220px}
       .picker-list{display:grid;gap:8px;margin:12px 0}.picker-list button{text-align:left}
+      /* Keep dialogs clear of the notch and home indicator (HA app draws under them). */
+      dialog:not(.cook){top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);
+        max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+      dialog [tabindex="-1"]:focus{outline:none}
+      dialog.sheet[open]{display:flex;flex-direction:column;overflow:hidden}
+      .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.sheet-head h2{margin:0;min-width:0}
+      .sheet-head [data-close]{flex:0 0 44px;width:44px;height:44px;padding:0;font-size:18px;line-height:1}
+      .sheet-sub{margin:6px 0 4px}
+      dialog.sheet .sheet-scroll{flex:1 1 auto;min-height:0;overflow:auto;grid-auto-rows:max-content;align-content:start;overscroll-behavior:contain;padding:2px;margin-left:-2px;margin-right:-2px}
+      .shopping-week{flex-wrap:nowrap;justify-content:space-between;margin-bottom:8px}.shopping-week p{margin:0;text-align:center;flex:1}
+      .shopping-week button{flex:0 0 44px;width:44px;padding:0}
       .picker-grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
       .picker-grid>p{grid-column:1/-1}
       button.pick{display:flex;flex-direction:column;padding:0;border-radius:16px;overflow:hidden;min-width:0}
@@ -130,7 +141,7 @@ export const CARD_STYLES = `
       ha-card{
         color:var(--ep-text);border-radius:26px;border:1px solid var(--ep-edge);
         background:var(--ep-surface);
-        background-image:url("/essensplan_static/kitchen-background.svg?v=0.21.0"),
+        background-image:url("/essensplan_static/kitchen-background.svg?v=0.22.0"),
           radial-gradient(ellipse at top left,#d9a47524,transparent 68%);
         background-size:min(100%,640px) auto,100% 360px;
         background-position:top right,top left;background-repeat:no-repeat;
@@ -162,7 +173,7 @@ export const CARD_STYLES = `
       dialog.cook,dialog.cook[open]{background:var(--primary-background-color,var(--ep-surface));border:none;border-radius:0;box-shadow:none;backdrop-filter:none}
       @supports (color:color-mix(in srgb,white,black)){
         ha-card{
-          background-image:url("/essensplan_static/kitchen-background.svg?v=0.21.0"),
+          background-image:url("/essensplan_static/kitchen-background.svg?v=0.22.0"),
             radial-gradient(ellipse at 2% 0%,color-mix(in srgb,#e6ad7d 20%,transparent),transparent 63%),
             radial-gradient(ellipse at 96% 16%,color-mix(in srgb,#9baa7f 18%,transparent),transparent 65%),
             radial-gradient(ellipse at 5% 100%,color-mix(in srgb,var(--ep-accent) 12%,transparent),transparent 66%);

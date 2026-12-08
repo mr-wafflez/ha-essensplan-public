@@ -101,6 +101,7 @@ const assert = require('node:assert/strict');
      portion:{kcal:125,protein:20,carbs:1,fat:3},total:{kcal:500,protein:80,carbs:4,fat:12}}};
    }
    if(cmd.operation==='favorite'){state.recipes[cmd.payload.id].favorite=cmd.payload.favorite;}
+   if(cmd.operation==='shopping_week'){state.shopping_week=cmd.payload.date;}
    if(cmd.operation==='shopping_amount'){
     const p=cmd.payload,item=state.shopping.find(i=>i.amount_key===p.key);
     item.amount={quantity:p.quantity,unit:p.unit};item.summary=p.quantity+' '+p.unit+' '+item.ingredient;
@@ -883,6 +884,21 @@ const assert = require('node:assert/strict');
  await page.evaluate(()=>{delete state.plan['2026-10-15'];state.revision++;card.setConfig({mode:'today'});return card.load();});
  await card.locator('#today').click();
  assert.match(await card.locator('dialog').innerText(),/Rezept auswählen/);
+ // Close sits at the top and stays visible: only the recipe list scrolls on a small phone.
+ await page.setViewportSize({width:375,height:500});
+ await page.evaluate(()=>{for(let i=0;i<12;i++)card.data.recipes['x'+i]={id:'x'+i,name:'Testgericht '+i,servings:'2',image:'',ingredients:[],steps:[]};});
+ await card.locator('dialog [data-close]').click();
+ await card.locator('#today').click();
+ const head=card.locator('dialog .sheet-head [data-close]');
+ await card.locator('dialog .sheet-scroll').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+ const closeBox=await head.boundingBox();
+ assert(closeBox && closeBox.y>=0 && closeBox.y+closeBox.height<=500,'close button stays in view');
+ assert(await card.locator('dialog').evaluate(d=>d.scrollTop===0&&d.getBoundingClientRect().bottom<=innerHeight));
+ await head.click();
+ await card.locator('dialog').waitFor({state:'detached'});
+ await page.evaluate(()=>{for(let i=0;i<12;i++)delete card.data.recipes['x'+i];});
+ await page.setViewportSize({width:1024,height:768});
+ await card.locator('#today').click();
  // A failed save keeps the picker open for a retry.
  await page.evaluate(()=>window.rejectMeal=true);
  await card.locator('dialog [data-pick="salad"]').click();
@@ -898,6 +914,15 @@ const assert = require('node:assert/strict');
  await card.locator('[data-quick-day="2026-10-20"]').click();
  await card.locator('dialog').waitFor({state:'detached'});
  assert(await page.evaluate(()=>state.plan['2026-10-20'][0].recipe_id==='r1'&&state.plan['2026-10-20'][0].servings==='4'));
+ // The shopping week changes only through its own arrows, never back before this week.
+ await page.evaluate(()=>{state.shopping_week='2026-10-12';state.revision++;card.setConfig({mode:'shopping'});return card.load();});
+ assert.match(await card.locator('.shopping-week').innerText(),/Diese Woche/);
+ assert(await card.locator('[data-shopping-shift="-7"]').isDisabled());
+ await card.locator('[data-shopping-shift="7"]').click();
+ await card.locator('.shopping-week',{hasText:'Nächste Woche'}).waitFor();
+ assert.equal(await page.evaluate(()=>state.shopping_week),'2026-10-19');
+ await card.locator('[data-shopping-shift="-7"]').click();
+ await card.locator('.shopping-week',{hasText:'Diese Woche'}).waitFor();
  // Mobile widths must not overflow horizontally.
  await page.setViewportSize({width:375,height:812});
  await page.evaluate(()=>{card._mode='week';card.render();});
