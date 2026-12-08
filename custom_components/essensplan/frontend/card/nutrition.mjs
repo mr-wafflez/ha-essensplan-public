@@ -1,5 +1,5 @@
 /* Nutrition module: ingredient list, search and scan, amounts table. Mixed into the card class. */
-import {asset, esc, pretty, prepareRecipeImage} from './util.mjs';
+import {asset, esc, pretty, prepareRecipeImage, UNITS, unitOptions} from './util.mjs';
 
 export const nutritionMethods = {
   nutritionHTML(recipe, showTotal = false) {
@@ -64,7 +64,7 @@ export const nutritionMethods = {
     return {status:'ok',grams};
   },
   unitLabel(unit) {
-    return {'':'–',g:'g',kg:'kg',ml:'ml',l:'l','stück':'Stück',el:'EL',tl:'TL',prise:'Prise',bund:'Bund',dose:'Dose'}[unit] ?? unit;
+    return unit ? UNITS[unit] ?? unit : '–';
   },
   weightText(view) {
     const parts=Object.entries(view.weights).filter(([unit,w])=>w.source!=='generic' && unit!=='ml' &&
@@ -377,15 +377,9 @@ export const nutritionMethods = {
     manualRadio.addEventListener('change',()=>{more.open=true;});
     return panel;
   },
-  ingredientDialog(title) {
-    const root=this.shadowRoot;
+  ingredientDialog(title, trigger) {
     this._barcodeStop?.();
-    root.querySelector('dialog')?.remove();
-    const dialog=document.createElement('dialog');
-    dialog.className='wide';
-    dialog.setAttribute('aria-label',title);
-    root.append(dialog);
-    return dialog;
+    return this.makeDialog({className:'wide', label:title, trigger, onClose:()=>this._barcodeStop?.()});
   },
   // The ingredient list is large, so it is loaded only for the nutrition dialogs.
   async loadIngredients() {
@@ -402,7 +396,7 @@ export const nutritionMethods = {
   },
   async openIngredients(trigger) {
     if (!this.data.modules?.nutrition || this._saving || !(await this.loadIngredients())) return;
-    const dialog=this.ingredientDialog('Zutaten & Nährwerte');
+    const dialog=this.ingredientDialog('Zutaten & Nährwerte', trigger);
     const staged=new Map();
     let suggestions=new Map(), filter='open', query='', openKey=null, focusPanel=false;
     const entries=()=>this._ingredients?.ingredient_list || [];
@@ -484,12 +478,7 @@ export const nutritionMethods = {
       status.textContent=this._error;
       save.disabled=false;
     };
-    dialog.querySelector('[data-close]').onclick=()=>{
-      if (staged.size && !confirm('Nicht gespeicherte Zuordnungen verwerfen?')) return;
-      dialog.close();
-    };
-    dialog.addEventListener('cancel',event=>{if(staged.size && !confirm('Nicht gespeicherte Zuordnungen verwerfen?')) event.preventDefault();});
-    dialog.addEventListener('close',()=>{this._barcodeStop?.();dialog.remove();if(trigger?.isConnected)trigger.focus();});
+    dialog.canClose=()=>!staged.size || confirm('Nicht gespeicherte Zuordnungen verwerfen?');
     if (!entries().some(entry=>entry.status==='open')) filter='all';
     draw();
     dialog.showModal();
@@ -504,10 +493,9 @@ export const nutritionMethods = {
     if (!this.data.modules?.nutrition || this._saving || !(await this.loadIngredients())) return;
     const recipe=this.data.recipes[id], revision=this.data.revision;
     if (!recipe?.ingredients.length) return;
-    const dialog=this.ingredientDialog('Mengen & Nährwerte');
+    const dialog=this.ingredientDialog('Mengen & Nährwerte', trigger);
     const staged=new Map();
     let suggestions=new Map(), openIndex=null;
-    const units=['','g','kg','ml','l','stück','el','tl','prise','bund','dose'];
     const items=recipe.ingredients.map(item=>({...item, useList:false}));
     dialog.innerHTML=`<h2>Mengen &amp; Nährwerte</h2><p><strong>${esc(recipe.name)}</strong> · ${pretty(Number(recipe.servings))} Portionen</p>
       <p class="hint">Trage Mengen ein. Stück, EL und TL werden über das Gewicht der Zutat in Gramm umgerechnet.</p>
@@ -540,7 +528,7 @@ export const nutritionMethods = {
         const row=document.createElement('div');
         row.className=`amount-row status-${info.status}`;
         row.innerHTML=`<input aria-label="Menge ${esc(item.name)}" data-qty inputmode="decimal" value="${esc(item.quantity==null?'':String(item.quantity).replace('.',','))}" placeholder="Menge">
-          <select aria-label="Einheit ${esc(item.name)}" data-unit>${units.map(u=>`<option value="${u}"${(item.unit||'')===u?' selected':''}>${this.unitLabel(u)}</option>`).join('')}</select>
+          <select aria-label="Einheit ${esc(item.name)}" data-unit>${unitOptions(item.unit, '–')}</select>
           <div class="amount-name"><strong>${esc(item.name)}</strong><div class="amount-state">${describe(item,view,info)}</div></div>
           <button type="button" data-edit aria-expanded="${openIndex===index}" aria-label="${esc(item.name)} zuordnen">${info.status==='weight'?'Gewicht':'Zuordnen'}</button>`;
         if (item.nutrition && !item.useList) {
@@ -601,8 +589,6 @@ export const nutritionMethods = {
         && !confirm('Nicht gespeicherte Mengen verwerfen und zur Zutatenliste wechseln?')) return;
       this.openIngredients(trigger);
     };
-    dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-    dialog.addEventListener('close',()=>{this._barcodeStop?.();dialog.remove();if(trigger?.isConnected)trigger.focus();});
     draw();
     dialog.showModal();
     const open=[...new Set(items.map(item=>this.ingredientEntry(item.name)).filter(entry=>entry.status==='open').map(entry=>entry.name))];

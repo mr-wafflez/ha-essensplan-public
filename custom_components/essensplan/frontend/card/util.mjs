@@ -6,6 +6,10 @@ export const localDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padSt
 export function offsetDay(stamp, n) { const d = new Date(`${stamp}T12:00:00`); d.setDate(d.getDate()+n); return localDate(d); }
 export function monday(stamp) { const d = new Date(`${stamp}T12:00:00`); return offsetDay(stamp, -((d.getDay()+6)%7)); }
 export const labelDate = stamp => new Date(`${stamp}T12:00:00`).toLocaleDateString('de-DE', {weekday:'long',day:'2-digit',month:'2-digit'});
+// Units a recipe or shopping item can use, with their display label; the keys match UNITS in model.py.
+export const UNITS = {'':'', g:'g', kg:'kg', ml:'ml', l:'l', 'stück':'Stück', el:'EL', tl:'TL', prise:'Prise', bund:'Bund', dose:'Dose'};
+export const unitOptions = (selected, empty = 'Ohne Einheit') => Object.entries(UNITS).map(([value, label]) =>
+  `<option value="${value}"${value === (selected || '') ? ' selected' : ''}>${label || empty}</option>`).join('');
 export const pretty = n => new Intl.NumberFormat('de-DE',{maximumFractionDigits:3}).format(n);
 
 export async function prepareRecipeImage(file, maxMB = 20) {

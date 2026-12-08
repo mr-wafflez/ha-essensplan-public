@@ -8,7 +8,7 @@ const source=require('./card-source.cjs').cardSource();
 function makeCard(config={mode:'today'}) {
  let Klass;
  const tile={dataset:{todaySlot:'0'}},error={textContent:''};
- const root={innerHTML:'',querySelectorAll(selector){return selector==='[data-today-slot]' && this.innerHTML.includes('id="today"') ? [tile] : [];},querySelector(selector){
+ const root={innerHTML:'',addEventListener(){},querySelectorAll(selector){return selector==='[data-today-slot]' && this.innerHTML.includes('id="today"') ? [tile] : [];},querySelector(selector){
   if(selector==='#today' && this.innerHTML.includes('id="today"'))return tile;
   if(selector==='#error')return error;
   return null;

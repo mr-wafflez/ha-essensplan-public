@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.23.0
+
+Die Karte ist intern einfacher aufgebaut; die Bedienung bleibt gleich:
+
+- Alle Dialoge (Rezept, Einplanen, Gericht, Menge, Zutaten, Mengen & Nährwerte, Kochmodus) öffnen und schließen auf dieselbe Weise. Nach dem Schließen landet der Fokus wieder auf dem Knopf, der den Dialog geöffnet hat. Mit nicht gespeicherten Zuordnungen fragt der Zutaten-Dialog nach, bevor er schließt, auch bei Escape.
+- Die Einheitenauswahl in der Einkaufsliste zeigt dieselben Bezeichnungen wie im Rezept-Editor (z. B. „Stück“, „EL“).
+- Intern: ein einziger Klick-Listener statt neuer Klick-Handler bei jedem Neuzeichnen; Einheiten und Ansichten sind nur noch an einer Stelle festgelegt.
+
 ## 0.22.1
 
 Aufgeräumt und schneller, ohne sichtbare Änderung in der Bedienung:

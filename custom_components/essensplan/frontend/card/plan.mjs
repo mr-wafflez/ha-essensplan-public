@@ -31,11 +31,8 @@ export const planMethods = {
     for (const stamp of Object.keys(this.data.plan).sort()) for (const meal of this.mealsFor(stamp)) {
       if (meal?.cooked) recent.set(meal.recipe_id,stamp);
     }
-    const dialog=document.createElement('dialog');
-    dialog.className='sheet';
-    dialog.setAttribute('aria-labelledby','picker-title');
     // No autofocus on the search: on phones it would open the keyboard over the recipes.
-    dialog.innerHTML=`<div class="sheet-head"><h2 id="picker-title" tabindex="-1" autofocus>Rezept auswählen</h2><button type="button" data-close aria-label="Schließen">✕</button></div>
+    const dialog=this.makeDialog({className:'sheet',labelledBy:'picker-title',trigger,html:`<div class="sheet-head"><h2 id="picker-title" tabindex="-1" autofocus>Rezept auswählen</h2><button type="button" data-close aria-label="Schließen">✕</button></div>
       <p class="sheet-sub">${esc(labelDate(date))} · Gericht ${slot+1}</p>
       <label>Rezepte oder Zutaten suchen<input type="search"></label>
       <label>Rezeptauswahl<select><option value="">Alle Rezepte</option><option value="favorites">Favoriten</option>
@@ -43,7 +40,7 @@ export const planMethods = {
         const group=(label,items)=>items.length?`<optgroup label="${label}">${items.map(o=>`<option value="${esc(o.key)}">${esc(o.label)} (${o.count})</option>`).join('')}</optgroup>`:'';
         return group('Kategorie',options.filter(o=>o.category))+group('Tags',options.filter(o=>!o.category));})()}</select></label>
       <p role="alert" id="dialog-error"></p>
-      <div class="picker-list picker-grid sheet-scroll" aria-live="polite"></div>`;
+      <div class="picker-list picker-grid sheet-scroll" aria-live="polite"></div>`});
     const search=dialog.querySelector('input'), filter=dialog.querySelector('select'), list=dialog.querySelector('.picker-list');
     const error=dialog.querySelector('#dialog-error');
     const recipes=Object.values(this.data.recipes);
@@ -70,10 +67,6 @@ export const planMethods = {
       const r=this.data.recipes[id];
       this.planDirectly(dialog,{date,slot,recipe_id:id,servings:r.servings},r,revision);
     };
-    dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-    dialog.addEventListener('close',()=>{dialog.remove();trigger?.focus();});
-    this.shadowRoot.querySelector('dialog')?.remove();
-    this.shadowRoot.append(dialog);
     update();
     dialog.showModal();
     if (window.matchMedia?.('(pointer: fine)').matches) search.focus();
@@ -105,16 +98,13 @@ export const planMethods = {
     const revision=this.data.revision;
     const days=Array.from({length:14},(_,i)=>offsetDay(this.data.today,i));
     const short=stamp=>new Date(`${stamp}T12:00:00`).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
-    const dialog=document.createElement('dialog');
-    dialog.className='sheet';
-    dialog.setAttribute('aria-labelledby','quick-title');
-    dialog.innerHTML=`<div class="sheet-head"><h2 id="quick-title" tabindex="-1" autofocus>${esc(r.name)} einplanen</h2><button type="button" data-close aria-label="Schließen">✕</button></div>
+    const dialog=this.makeDialog({className:'sheet',labelledBy:'quick-title',trigger,html:`<div class="sheet-head"><h2 id="quick-title" tabindex="-1" autofocus>${esc(r.name)} einplanen</h2><button type="button" data-close aria-label="Schließen">✕</button></div>
       <p class="muted sheet-sub">Tag antippen: ${esc(pretty(Number(r.servings)))} Portionen am nächsten freien Platz.</p><p role="alert" id="dialog-error"></p>
       <div class="quick-days sheet-scroll">${days.map((stamp,i)=>{
         const free=this.firstFreeSlot(stamp), names=this.mealsFor(stamp).filter(Boolean).map(m=>this.data.recipes[m.recipe_id]?.name || '?');
         return `<button type="button" class="quick-day" data-quick-day="${stamp}"${free<0?' disabled':''}><strong>${esc(i===0?'Heute':i===1?'Morgen':short(stamp))}</strong><small>${free<0?'Voll · ':''}${esc(names.join(' · ') || 'frei')}</small></button>`;
       }).join('')}</div>
-      <div class="actions"><button type="button" data-more-options>Mehr Optionen: Datum, Portionen, Mealprep …</button></div>`;
+      <div class="actions"><button type="button" data-more-options>Mehr Optionen: Datum, Portionen, Mealprep …</button></div>`});
     dialog.querySelectorAll('[data-quick-day]').forEach(el=>el.onclick=()=>{
       const stamp=el.dataset.quickDay, slot=this.firstFreeSlot(stamp);
       if (this.data.revision!==revision || slot<0) {
@@ -123,12 +113,7 @@ export const planMethods = {
       }
       this.planDirectly(dialog,{date:stamp,slot,recipe_id:id,servings:r.servings},r,revision);
     });
-    // Hand over without the close handler stealing the next dialog's focus.
-    dialog.querySelector('[data-more-options]').onclick=()=>{dialog.remove();this.openRecipeDialog(id,trigger,true);};
-    dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-    dialog.addEventListener('close',()=>{dialog.remove();if(trigger?.isConnected) trigger.focus();});
-    this.shadowRoot.querySelector('dialog')?.remove();
-    this.shadowRoot.append(dialog);
+    dialog.querySelector('[data-more-options]').onclick=()=>dialog.handOver(()=>this.openRecipeDialog(id,trigger,true));
     dialog.showModal();
   },
   weekHTML() {
@@ -163,13 +148,10 @@ export const planMethods = {
   openSlotDialog(date, slot, trigger) {
     const {meal, recipe} = this.recipeFor(date, slot);
     if (!meal || !recipe || this._saving) return;
-    const root = this.shadowRoot, revision = this.data.revision;
+    const revision = this.data.revision;
     const spare = meal.cook_servings ? this.sparePortions(date, slot, meal) : 0;
     const canCook = !meal.prepared_from && date <= this.data.today;
-    root.querySelector('dialog')?.remove();
-    const dialog = document.createElement('dialog');
-    dialog.setAttribute('aria-labelledby', 'slot-title');
-    dialog.innerHTML = `<h2 id="slot-title">${esc(recipe.name)}</h2>
+    const dialog = this.makeDialog({labelledBy: 'slot-title', trigger, html: `<h2 id="slot-title">${esc(recipe.name)}</h2>
       <p class="muted">${esc(labelDate(date))}${this.slotCount(date)>1?` · Gericht ${slot+1}`:''} · ${esc(pretty(Number(meal.servings)))} Portionen</p>
       <div class="picker-list">
         <button type="button" data-slot-action="view">Rezept ansehen</button>
@@ -178,10 +160,8 @@ export const planMethods = {
         ${spare>0?'<button type="button" data-slot-action="leftover">Reste einplanen</button>':''}
         ${canCook?`<button type="button" data-slot-action="cooked">${meal.cooked?'Gekocht · Rückgängig':'Als gekocht markieren'}</button>`:''}
         <button type="button" class="danger" data-slot-action="remove">Aus dem Plan entfernen</button>
-      </div><p role="alert" id="slot-error"></p><button type="button" data-close>Schließen</button>`;
-    const error = dialog.querySelector('#slot-error');
-    // Hand over to the next dialog without the close handler stealing its focus.
-    const handOver = next => { dialog.remove(); next(); };
+      </div><p role="alert" id="slot-error"></p><button type="button" data-close>Schließen</button>`});
+    const error = dialog.querySelector('#slot-error'), handOver = dialog.handOver;
     const apply = async (operation, payload) => {
       if (!(await this.change(operation, payload, revision)) && dialog.isConnected) error.textContent = this._error;
     };
@@ -199,9 +179,6 @@ export const planMethods = {
           break;
       }
     });
-    dialog.querySelector('[data-close]').onclick = () => dialog.close();
-    dialog.addEventListener('close', () => {dialog.remove(); if (trigger?.isConnected) trigger.focus();});
-    root.append(dialog);
     dialog.showModal();
   },
   detailContext() {

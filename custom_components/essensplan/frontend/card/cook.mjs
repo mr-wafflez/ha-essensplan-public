@@ -143,16 +143,25 @@ export const cookMethods = {
           ...(!direct && meal ? {date: stamp, slot} : {})});
       } catch (err) { this._error = err.message || String(err); this.render(); return; }
     }
-    this.shadowRoot.querySelector('dialog.cook')?.remove();
     let lock = null, editing = false;
     const SIZES = ['normal', 'gross', 'riesig'];
     let size = 0;
     try { size = Math.max(0, SIZES.indexOf(localStorage.getItem('essensplan-cook-size'))); } catch {}
-    const dialog = document.createElement('dialog');
-    dialog.className = 'cook';
     const current = () => this._cook?.sessions?.[sessionId];
     const recipe = () => this.data.recipes[current()?.recipe_id];
-    dialog.setAttribute('aria-label', `Kochmodus: ${recipe()?.name || ''}`);
+    // Not shown yet: the first draw() fills it before showModal().
+    const dialog = this.makeDialog({className: 'cook', label: `Kochmodus: ${recipe()?.name || ''}`, replace: 'dialog.cook',
+      onClose: () => {
+        document.removeEventListener('visibilitychange', onVisible);
+        lock?.release?.().catch(() => {}); lock = null;
+        this._cookRedraw = null;
+        this.cookSound(false);
+        // The session stays in Home Assistant; the banner offers to continue.
+        const s = current();
+        if (s) this._portions = Number(s.portions);
+        if (!this.shadowRoot.querySelector('dialog')) this.render();
+        this.shadowRoot.querySelector('[data-cook]')?.focus();
+      }});
     const wake = async () => {
       try { if (navigator.wakeLock && document.visibilityState === 'visible' && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener?.('release', () => { lock = null; }); } } catch { lock = null; }
     };
@@ -267,12 +276,9 @@ export const cookMethods = {
     };
     const modal = (html, setup) => {
       // Small dialogs inside the cooking mode; while open, pushes do not redraw underneath.
-      const box = document.createElement('dialog');
-      box.className = 'amount-edit';
-      box.innerHTML = html;
       editing = true;
-      box.addEventListener('close', () => { box.remove(); editing = false; draw(); });
-      dialog.append(box);
+      const box = this.makeDialog({html, className: 'amount-edit', parent: dialog, replace: null,
+                                   onClose: () => { editing = false; draw(); }});
       box.showModal();
       setup(box);
     };
@@ -280,10 +286,9 @@ export const cookMethods = {
         <label for="timer-minutes">Minuten</label><input id="timer-minutes" inputmode="decimal" autocomplete="off" value="10">
         <label for="timer-label">Name (optional)</label><input id="timer-label" maxlength="60" autocomplete="off" placeholder="z. B. Nudeln">
         <div class="amount-error" role="alert"></div>
-        <div class="amount-actions"><button type="submit" class="primary">Starten</button><button type="button" data-cancel>Abbrechen</button></div></form>`, box => {
+        <div class="amount-actions"><button type="submit" class="primary">Starten</button><button type="button" data-close>Abbrechen</button></div></form>`, box => {
       const minutes = box.querySelector('#timer-minutes');
       minutes.select();
-      box.querySelector('[data-cancel]').onclick = () => box.close();
       box.querySelector('form').onsubmit = async e => {
         e.preventDefault();
         const seconds = Math.round(Number(minutes.value.replace(',', '.')) * 60);
@@ -302,7 +307,7 @@ export const cookMethods = {
         <p class="hint">Laut Rezept gerade ${esc(pretty(now))} ${esc(i.unit)}. Gilt nur für diesen Kochmodus.</p>
         <div class="amount-error" role="alert"></div>
         <div class="amount-actions"><button type="button" class="primary" data-scale>Rest anpassen</button><button type="button" data-only>Nur diese Zutat</button></div>
-        <div class="amount-actions">${own ? '<button type="button" data-undo>Zurücksetzen</button>' : ''}<button type="button" data-cancel>Abbrechen</button></div></form>`, box => {
+        <div class="amount-actions">${own ? '<button type="button" data-undo>Zurücksetzen</button>' : ''}<button type="button" data-close>Abbrechen</button></div></form>`, box => {
         const input = box.querySelector('input');
         input.select();
         const read = () => {
@@ -321,7 +326,6 @@ export const cookMethods = {
         };
         box.querySelector('[data-only]').onclick = () => { const v = read(); if (v == null) return; overrides[idx] = String(v); done({overrides}); };
         box.querySelector('[data-undo]')?.addEventListener('click', () => { delete overrides[idx]; done({overrides}); });
-        box.querySelector('[data-cancel]').onclick = () => box.close();
         box.querySelector('form').onsubmit = e => { e.preventDefault(); box.querySelector('[data-scale]').click(); };
       });
     };
@@ -342,7 +346,7 @@ export const cookMethods = {
         ${today.length ? `<p class="hint">Heute geplant</p><div class="dish-list">${today.map(x => `<button type="button" data-pick="${esc(x.r.id)}" data-date="${esc(x.date)}" data-slot="${x.slot}">${esc(x.r.name)}</button>`).join('')}</div>` : ''}
         <label for="dish-search">Rezept suchen</label><input id="dish-search" type="search" autocomplete="off" placeholder="z. B. Reis">
         <div class="dish-list" data-results></div><div class="amount-error" role="alert"></div>
-        <div class="amount-actions"><button type="button" data-cancel>Abbrechen</button></div></form>`, box => {
+        <div class="amount-actions"><button type="button" data-close>Abbrechen</button></div></form>`, box => {
         const search = box.querySelector('#dish-search'), results = box.querySelector('[data-results]');
         const update = () => {
           const words = search.value.toLocaleLowerCase('de').trim().split(/\s+/).filter(Boolean);
@@ -351,7 +355,6 @@ export const cookMethods = {
           results.innerHTML = found.map(r => `<button type="button" data-pick="${esc(r.id)}">${esc(r.name)}</button>`).join('') || (words.length ? '<p class="hint">Kein Rezept gefunden.</p>' : '');
         };
         search.oninput = update;
-        box.querySelector('[data-cancel]').onclick = () => box.close();
         box.addEventListener('click', async e => {
           const b = e.target.closest('[data-pick]'); if (!b) return;
           b.disabled = true;
@@ -370,20 +373,7 @@ export const cookMethods = {
       if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5 && !e.target.closest('input,button,summary,dialog.amount-edit')) go(dx < 0 ? 1 : -1);
     });
     dialog.addEventListener('keydown', e => { if (e.target.closest('dialog.amount-edit')) return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
-    dialog.addEventListener('close', () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      lock?.release?.().catch(() => {}); lock = null;
-      this._cookRedraw = null;
-      this.cookSound(false);
-      dialog.remove();
-      // The session stays in Home Assistant; the banner offers to continue.
-      const s = current();
-      if (s) this._portions = Number(s.portions);
-      if (!this.shadowRoot.querySelector('dialog')) this.render();
-      this.shadowRoot.querySelector('[data-cook]')?.focus();
-    });
     this._cookRedraw = draw;
-    this.shadowRoot.append(dialog);
     draw();
     dialog.showModal();
     document.addEventListener('visibilitychange', onVisible);
@@ -400,9 +390,8 @@ export const cookMethods = {
     const meal = s.date != null ? this.mealsFor(s.date)[s.slot] : null;
     const planned = meal && meal.recipe_id === r.id && !meal.prepared_from;
     const spare = planned && !meal.cook_servings ? Number((Number(s.portions) - Number(meal.servings)).toFixed(3)) : 0;
-    const box = document.createElement('dialog');
-    box.className = 'amount-edit finish';
-    box.innerHTML = `<form method="dialog"><h3>Guten Appetit! 🍽️</h3>
+    const box = this.makeDialog({className: 'amount-edit finish', parent: cookDialog, replace: null,
+      html: `<form method="dialog"><h3>Guten Appetit! 🍽️</h3>
       <fieldset class="stars"><legend>Wie war’s?</legend>${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="rating" value="${n}"${r.rating === n ? ' checked' : ''}><span aria-hidden="true">★</span><span class="sr">${n} von 5</span></label>`).join('')}</fieldset>
       <label for="finish-note">Notiz fürs nächste Mal</label><textarea id="finish-note" maxlength="2000" placeholder="z. B. weniger Salz, 5 Minuten länger backen">${esc(r.note || '')}</textarea>
       <label for="finish-photo">${r.image ? 'Neues Foto als Rezeptbild (optional)' : 'Foto vom Ergebnis als Rezeptbild (optional)'}</label>
@@ -410,10 +399,7 @@ export const cookMethods = {
       ${planned && !meal.cooked ? '<label class="check-line"><input type="checkbox" id="finish-cooked" checked> Im Plan als gekocht markieren</label>' : ''}
       ${spare > 0 ? `<label class="check-line"><input type="checkbox" id="finish-leftovers" checked> ${pretty(spare)} Portionen übrig – Reste einplanen</label>` : ''}
       <p class="amount-error" role="alert"></p>
-      <div class="amount-actions"><button type="submit" class="primary">Fertig</button><button type="button" data-cancel>Zurück zum Rezept</button></div></form>`;
-    cookDialog.append(box);
-    box.addEventListener('close', () => box.remove());
-    box.querySelector('[data-cancel]').onclick = () => box.close();
+      <div class="amount-actions"><button type="submit" class="primary">Fertig</button><button type="button" data-close>Zurück zum Rezept</button></div></form>`});
     box.showModal();
     box.querySelector('form').onsubmit = async e => {
       e.preventDefault();
