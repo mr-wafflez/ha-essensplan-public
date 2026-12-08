@@ -14,7 +14,8 @@ const assert = require('node:assert/strict');
  const external=[];
  await page.route(url=>url.origin!=='http://essensplan.test', route=>{external.push(route.request().url());return route.abort();});
  await page.route('http://essensplan.test/essensplan_static/**',route=>{
-  const name=new URL(route.request().url()).pathname.slice('/essensplan_static/'.length);
+  // Served under a versioned path as in Home Assistant; an unversioned absolute path would fail here.
+  const name=new URL(route.request().url()).pathname.replace(/^\/essensplan_static\/9\.9\.9\//,'');
   if (name==='recipe-placeholder.svg') return route.fallback();
   if (!/^(essensplan-card\.js|card\/[a-z]+\.mjs|recipe-ocr\.mjs|barcode\/(?:scanner\.mjs|zxing-browser\.min\.js)|ocr\/[a-z0-9.-]+)$/.test(name)) return route.fulfill({status:404,body:''});
   return route.fulfill({path:path.join(__dirname,'../custom_components/essensplan/frontend',name),
@@ -22,11 +23,11 @@ const assert = require('node:assert/strict');
  });
  await page.goto('http://essensplan.test/');
  // Loaded as an ES module with its card/*.mjs imports, as Home Assistant does.
- await page.addScriptTag({url:'http://essensplan.test/essensplan_static/essensplan-card.js?v=test',type:'module'});
+ await page.addScriptTag({url:'http://essensplan.test/essensplan_static/9.9.9/essensplan-card.js',type:'module'});
  await page.waitForFunction(()=>customElements.get('essensplan-card'));
  await page.evaluate(()=>{
   window.state={today:'2026-10-15',revision:0,completed:[],shopping_week:'2026-10-12',shopping:[{uid:'s1',summary:'500 g Hähnchen',completed:false}],
-   recipes:{r1:{id:'r1',name:'Hähnchen-Curry <sicher>',servings:'4',image:'',ingredients:[{quantity:'500',unit:'g',name:'Hähnchen'}],steps:['Hähnchen würfeln.','Mit Kokosmilch 10-12 Minuten garen.']}},plan:{'2026-10-15':{recipe_id:'r1',servings:'2'}}};
+   recipes:{r1:{id:'r1',name:'Hähnchen-Curry <sicher>',servings:'4',image:'',ingredients:[{quantity:'500',unit:'g',name:'Hähnchen'}],steps:['Hähnchen würfeln.','Mit Kokosmilch 10-12 Minuten garen.']}},plan:{'2026-10-15':[{recipe_id:'r1',servings:'2'}]}};
   window.calls=[];
   window.pushes=[];
   // Cooking sessions as Home Assistant keeps them; every change is pushed to the subscribers.
@@ -113,11 +114,11 @@ const assert = require('node:assert/strict');
    }
    if(cmd.operation==='mark_cooked'){
     const p=cmd.payload, meals=state.plan[p.date];
-    (Array.isArray(meals)?meals[p.slot]:meals).cooked=p.cooked;
+    meals[p.slot].cooked=p.cooked;
    }
    if(cmd.operation==='set_meal'){
     if(window.rejectMeal) throw Error('Speichern fehlgeschlagen');
-    const p=cmd.payload,old=state.plan[p.date],meals=Array.isArray(old)?old:old?[old]:[],slot=p.slot||0;
+    const p=cmd.payload,meals=state.plan[p.date]||[],slot=p.slot||0;
     while(meals.length<=slot)meals.push(null);
     meals[slot]=p.recipe_id?{recipe_id:p.recipe_id,servings:p.servings,...(p.cook_servings?{cook_servings:p.cook_servings}:{}),...(p.prepared_from?{prepared_from:p.prepared_from}:{})}:null;
     while(meals.length&&meals.at(-1)===null)meals.pop();
@@ -143,6 +144,9 @@ const assert = require('node:assert/strict');
  const reloads=()=>page.evaluate(()=>calls.filter(c=>c.type==='essensplan/get').length);
  const before=await reloads();
  await page.evaluate(()=>pushes[0].callback({revision:state.revision,today:state.today}));
+ assert.equal(await reloads(),before);
+ // With the subscription, a changed sensor in a HA state update does not load a second time.
+ await page.evaluate(()=>{card.hass={...hass,states:{'sensor.essensplan_heute':{last_updated:'neu',attributes:{essensplan:true}}}};});
  assert.equal(await reloads(),before);
  await page.evaluate(()=>{state.revision++;pushes[0].callback({revision:state.revision,today:state.today});});
  await page.waitForFunction(n=>calls.filter(c=>c.type==='essensplan/get').length===n+1,before);
@@ -272,7 +276,7 @@ const assert = require('node:assert/strict');
  await cook.waitFor({state:'detached'});
  const feedback=await page.evaluate(()=>calls.findLast(c=>c.operation==='recipe_feedback').payload);
  assert.deepEqual(feedback,{id:'r1',note:'Weniger Salz',cooked:true,rating:4});
- assert(await page.evaluate(()=>state.plan['2026-10-15'].cooked===true && !Object.keys(cooking.sessions).length && !Object.keys(cooking.timers).length));
+ assert(await page.evaluate(()=>state.plan['2026-10-15'][0].cooked===true && !Object.keys(cooking.sessions).length && !Object.keys(cooking.timers).length));
  await card.locator('[data-cook-banner]').waitFor({state:'attached'});
  assert.equal(await card.locator('[data-cook-resume]').count(),0);
  // The note shows up the next time, on the first page.
@@ -323,7 +327,7 @@ const assert = require('node:assert/strict');
  assert.equal(await leftoverDialog.locator('#leftover-servings').inputValue(),'2');
  await leftoverDialog.locator('[data-close], button:has-text("Abbrechen")').first().click();
  await page.evaluate(()=>{delete state.recipes.reis;});
- await page.evaluate(()=>{cooking.sessions={};cookPush();state.plan['2026-10-15'].cooked=false;delete state.recipes.r1.note;delete state.recipes.r1.rating;state.revision++;return card.load();});
+ await page.evaluate(()=>{cooking.sessions={};cookPush();state.plan['2026-10-15'][0].cooked=false;delete state.recipes.r1.note;delete state.recipes.r1.rating;state.revision++;return card.load();});
  await card.locator('[data-portion="reset"]').click();
  assert.match(await card.locator('ul.ingredients').innerText(),/250 g Hähnchen/);
  assert.equal(await page.evaluate(()=>calls.filter(c=>c.type==='essensplan/change'&&!['recipe_feedback','mark_cooked'].includes(c.operation)).length),changesBefore,'portions do not change the plan');
@@ -660,7 +664,7 @@ const assert = require('node:assert/strict');
  assert.match(await card.locator('[role=status]').innerText(),/Kochtag.*Reste/);
  assert(await page.evaluate(()=>state.plan['2026-10-17'][0].servings==='2' &&
   state.plan['2026-10-18'][0].servings==='4' && state.plan['2026-10-18'][0].prepared_from.date==='2026-10-17' &&
-  state.plan['2026-10-15'].recipe_id==='r1'));
+  state.plan['2026-10-15'][0].recipe_id==='r1'));
  await page.setViewportSize({width:375,height:812});
  await page.evaluate(()=>document.documentElement.style.cssText='--primary-text-color:#eee;--card-background-color:#242629;--secondary-text-color:#ccc;--primary-color:#385473');
  // Warm design by default, dark like the HA theme; "design: ha" keeps the HA theme colors.

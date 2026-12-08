@@ -1,6 +1,5 @@
 """Local meal planner with recipes and a generated native shopping list."""
 import asyncio
-from copy import deepcopy
 import logging
 
 from .compat import vol
@@ -14,7 +13,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import (CONF_COOK_NOTIFY, CONF_MEALS_PER_DAY, CONF_NUTRITION_ENABLED, CONF_OFF_PASSWORD, CONF_OFF_STAGING, CONF_OFF_USER,
                     DEFAULT_MEALS_PER_DAY, DOMAIN, PLATFORMS)
-from .model import CATEGORIES, auto_tags, initial_state, mutate, normalize_state, shopping, shopping_week
+from .listeners import Listeners
+from .model import (CATEGORIES, NUTRITION_OPERATIONS, OPERATIONS, auto_tags, initial_state, mutate, normalize_state,
+                    shopping, shopping_week)
 from .frontend import async_register_frontend, async_setup_frontend_entry, async_unload_frontend_entry
 from .sync import ShoppingSync
 from .nutrition import candidates, ingredient_overview, search_index, summary, totals
@@ -24,72 +25,84 @@ from .kitchen import Kitchen
 _LOGGER = logging.getLogger(__name__)
 
 
-class Planner:
+class Planner(Listeners):
     def __init__(self, hass, meals_per_day=DEFAULT_MEALS_PER_DAY, *, nutrition_enabled=False):
         self.hass = hass
         self.meals_per_day = meals_per_day
         self.nutrition_enabled = nutrition_enabled
+        self.products = None
         self.store = Store(hass, 1, DOMAIN)
         self.state = initial_state()
         self.lock = asyncio.Lock()
         self.listeners = set()
+        self._derived = (None, None, None)
 
-    def subscribe(self, listener):
-        self.listeners.add(listener)
-        return lambda: self.listeners.discard(listener)
+    @staticmethod
+    def today():
+        return dt_util.now().date().isoformat()
 
-    @callback
-    def notify(self, *_):
-        for listener in tuple(self.listeners):
-            listener()
+    def shopping(self):
+        """Only the shopping list; cheap, for the to-do entity and the sync."""
+        return shopping(self.state, self.today())
+
+    def shopping_state(self):
+        return {'shopping': self.shopping(), 'revision': self.state['revision']}
+
+    def _computed(self):
+        """Nutrition summaries and automatic tags, computed once per stored state."""
+        state, nutrition, computed = self._derived
+        if state is not self.state or nutrition != self.nutrition_enabled:
+            ingredients = self.state.get('ingredients', {})
+            computed = {'auto_tags': {rid: tags for rid, recipe in self.state['recipes'].items()
+                                      if (tags := auto_tags(recipe, ingredients))}}
+            if self.nutrition_enabled:
+                # Compact on purpose: every open card loads this snapshot. The ingredient
+                # list is fetched separately by the dialogs that need it.
+                computed['nutrition'] = {rid: summary(totals(recipe, ingredients))
+                                         for rid, recipe in self.state['recipes'].items()}
+            self._derived = self.state, self.nutrition_enabled, computed
+        return computed
 
     def snapshot(self):
-        result = deepcopy(self.state)
-        result['meals_per_day'] = self.meals_per_day
-        products = getattr(self, 'products', None)
-        result['modules'] = {'nutrition': self.nutrition_enabled,
-                             'contribute': bool(self.nutrition_enabled and products and products.can_contribute),
-                             'contribute_test_server': bool(products and products.auth is not None)}
-        if self.nutrition_enabled:
-            ingredients = self.state.get('ingredients', {})
-            # Compact on purpose: every open card loads this snapshot. The ingredient
-            # list is fetched separately by the dialogs that need it.
-            result['nutrition'] = {rid: summary(totals(recipe, ingredients))
-                                   for rid, recipe in self.state['recipes'].items()}
-        ingredients = self.state.get('ingredients', {})
-        result['categories'] = list(CATEGORIES)
-        result['auto_tags'] = {rid: tags for rid, recipe in self.state['recipes'].items()
-                               if (tags := auto_tags(recipe, ingredients))}
-        result['today'] = dt_util.now().date().isoformat()
-        result['shopping'] = shopping(self.state, result['today'])
-        result['shopping_week'] = shopping_week(self.state, result['today'])
-        return result
+        """Everything a card shows. The state is replaced, never changed in place, so no copy is needed."""
+        today = self.today()
+        products = self.products
+        return {**self.state, **self._computed(), 'meals_per_day': self.meals_per_day,
+                'modules': {'nutrition': self.nutrition_enabled,
+                            'contribute': bool(self.nutrition_enabled and products and products.can_contribute),
+                            'contribute_test_server': bool(products and products.auth is not None)},
+                'categories': list(CATEGORIES), 'today': today,
+                'shopping': shopping(self.state, today), 'shopping_week': shopping_week(self.state, today)}
 
     async def change(self, operation, payload, revision=None):
         async with self.lock:
             if revision is not None and revision != self.state['revision']:
                 raise ValueError('Daten wurden inzwischen geändert. Bitte neu laden und erneut versuchen.')
-            if operation in ('set_nutrition', 'set_ingredients', 'save_amounts') and not self.nutrition_enabled:
+            if operation in NUTRITION_OPERATIONS and not self.nutrition_enabled:
                 raise ValueError('Das Nährwertmodul ist deaktiviert')
-            new = mutate(self.state, operation, payload, dt_util.now().date().isoformat(), self.meals_per_day)
+            new = mutate(self.state, operation, payload, self.today(), self.meals_per_day)
             await self.store.async_save(new)
             self.state = new
             self.notify()
             return self.snapshot()
 
 
+def _planner(hass, connection, msg, nutrition=False):
+    """The loaded planner, or None after sending the matching error."""
+    planner = hass.data.get(DOMAIN)
+    if nutrition and (planner is None or not planner.nutrition_enabled):
+        connection.send_error(msg['id'], 'not_enabled', 'Das Nährwertmodul ist deaktiviert')
+        return None
+    if planner is None:
+        connection.send_error(msg['id'], 'not_loaded', 'Essensplan ist nicht geladen')
+    return planner
+
+
 async def async_setup(hass, config):
     await async_register_frontend(hass)
-    websocket_api.async_register_command(hass, ws_get)
-    websocket_api.async_register_command(hass, ws_change)
-    websocket_api.async_register_command(hass, ws_nutrition_search)
-    websocket_api.async_register_command(hass, ws_barcode_lookup)
-    websocket_api.async_register_command(hass, ws_product_search)
-    websocket_api.async_register_command(hass, ws_ingredients)
-    websocket_api.async_register_command(hass, ws_product_contribute)
-    websocket_api.async_register_command(hass, ws_subscribe)
-    websocket_api.async_register_command(hass, ws_cook)
-    websocket_api.async_register_command(hass, ws_cook_subscribe)
+    for command in (ws_get, ws_change, ws_nutrition_search, ws_barcode_lookup, ws_product_search, ws_ingredients,
+                    ws_product_contribute, ws_subscribe, ws_cook, ws_cook_subscribe):
+        websocket_api.async_register_command(hass, command)
     async def sync_shopping_list(call):
         planner = hass.data.get(DOMAIN)
         if planner is None:
@@ -151,16 +164,14 @@ async def _async_options_updated(hass, entry):
 @websocket_api.websocket_command({vol.Required('type'): 'essensplan/get'})
 @websocket_api.async_response
 async def ws_get(hass, connection, msg):
-    planner = hass.data.get(DOMAIN)
-    if planner is None:
-        connection.send_error(msg['id'], 'not_loaded', 'Essensplan ist nicht geladen')
+    if (planner := _planner(hass, connection, msg)) is None:
         return
     connection.send_result(msg['id'], planner.snapshot())
 
 
 @websocket_api.websocket_command({
     vol.Required('type'): 'essensplan/change',
-    vol.Required('operation'): vol.In(['save_recipe', 'delete_recipe', 'set_meal', 'shopping_week', 'complete', 'favorite', 'shopping_amount', 'mark_cooked', 'set_nutrition', 'set_ingredients', 'save_amounts', 'set_tags', 'add_extra', 'remove_extra', 'recipe_feedback']),
+    vol.Required('operation'): vol.In(list(OPERATIONS)),
     vol.Required('payload'): dict,
     vol.Required('revision'): vol.All(int, vol.Range(min=0)),
 })
@@ -168,9 +179,7 @@ async def ws_get(hass, connection, msg):
 async def ws_change(hass, connection, msg):
     # Meal data is shared household data, writable by ordinary authenticated users,
     # like a household to-do list. Read-only dashboard mode is not an access boundary.
-    planner = hass.data.get(DOMAIN)
-    if planner is None:
-        connection.send_error(msg['id'], 'not_loaded', 'Essensplan ist nicht geladen')
+    if (planner := _planner(hass, connection, msg)) is None:
         return
     try:
         result = await planner.change(msg['operation'], msg['payload'], msg['revision'])
@@ -189,9 +198,7 @@ async def ws_change(hass, connection, msg):
 })
 @websocket_api.async_response
 async def ws_nutrition_search(hass, connection, msg):
-    planner = hass.data.get(DOMAIN)
-    if planner is None or not planner.nutrition_enabled:
-        connection.send_error(msg['id'], 'not_enabled', 'Das Nährwertmodul ist deaktiviert')
+    if (planner := _planner(hass, connection, msg, nutrition=True)) is None:
         return
     queries = msg['queries']
     if len(queries) > 100 or any(len(query) > 200 for query in queries):
@@ -209,9 +216,7 @@ async def ws_nutrition_search(hass, connection, msg):
 })
 @websocket_api.async_response
 async def ws_barcode_lookup(hass, connection, msg):
-    planner = hass.data.get(DOMAIN)
-    if planner is None or not planner.nutrition_enabled:
-        connection.send_error(msg['id'], 'not_enabled', 'Das Nährwertmodul ist deaktiviert')
+    if (planner := _planner(hass, connection, msg, nutrition=True)) is None:
         return
     try:
         product = await planner.products.find(msg['barcode'], planner.state)
@@ -227,9 +232,7 @@ async def ws_barcode_lookup(hass, connection, msg):
 })
 @websocket_api.async_response
 async def ws_product_search(hass, connection, msg):
-    planner = hass.data.get(DOMAIN)
-    if planner is None or not planner.nutrition_enabled:
-        connection.send_error(msg['id'], 'not_enabled', 'Das Nährwertmodul ist deaktiviert')
+    if (planner := _planner(hass, connection, msg, nutrition=True)) is None:
         return
     try:
         products = await planner.products.search(msg['query'])
@@ -242,9 +245,7 @@ async def ws_product_search(hass, connection, msg):
 @websocket_api.websocket_command({vol.Required('type'): 'essensplan/ingredients'})
 @websocket_api.async_response
 async def ws_ingredients(hass, connection, msg):
-    planner = hass.data.get(DOMAIN)
-    if planner is None or not planner.nutrition_enabled:
-        connection.send_error(msg['id'], 'not_enabled', 'Das Nährwertmodul ist deaktiviert')
+    if (planner := _planner(hass, connection, msg, nutrition=True)) is None:
         return
     state = planner.state
     result = await hass.async_add_executor_job(ingredient_overview, state)
@@ -255,15 +256,13 @@ async def ws_ingredients(hass, connection, msg):
 @callback
 def ws_subscribe(hass, connection, msg):
     """Tell open cards about changes and the new day instead of letting them poll."""
-    planner = hass.data.get(DOMAIN)
-    if planner is None:
-        connection.send_error(msg['id'], 'not_loaded', 'Essensplan ist nicht geladen')
+    if (planner := _planner(hass, connection, msg)) is None:
         return
 
     @callback
     def forward():
         connection.send_message(websocket_api.event_message(msg['id'], {
-            'revision': planner.state['revision'], 'today': dt_util.now().date().isoformat()}))
+            'revision': planner.state['revision'], 'today': planner.today()}))
 
     connection.subscriptions[msg['id']] = planner.subscribe(forward)
     connection.send_result(msg['id'])
@@ -277,9 +276,7 @@ def ws_subscribe(hass, connection, msg):
 @websocket_api.async_response
 async def ws_product_contribute(hass, connection, msg):
     """Add a product or its missing nutrition facts to Open Food Facts (public, ODbL / CC BY-SA)."""
-    planner = hass.data.get(DOMAIN)
-    if planner is None or not planner.nutrition_enabled:
-        connection.send_error(msg['id'], 'not_enabled', 'Das Nährwertmodul ist deaktiviert')
+    if (planner := _planner(hass, connection, msg, nutrition=True)) is None:
         return
     try:
         result = await planner.products.contribute(msg['product'])
@@ -300,9 +297,7 @@ COOK_ACTIONS = ['start', 'update', 'end', 'missing', 'timer_start', 'timer_pause
 @websocket_api.async_response
 async def ws_cook(hass, connection, msg):
     """Cooking sessions and timers, shared by every open card and by Assist."""
-    planner = hass.data.get(DOMAIN)
-    if planner is None:
-        connection.send_error(msg['id'], 'not_loaded', 'Essensplan ist nicht geladen')
+    if (planner := _planner(hass, connection, msg)) is None:
         return
     try:
         state, ref = await planner.kitchen.act(msg['action'], msg['payload'])
@@ -319,9 +314,7 @@ async def ws_cook(hass, connection, msg):
 @callback
 def ws_cook_subscribe(hass, connection, msg):
     """Send the cooking state now and after every change; it is small, so it is sent whole."""
-    planner = hass.data.get(DOMAIN)
-    if planner is None:
-        connection.send_error(msg['id'], 'not_loaded', 'Essensplan ist nicht geladen')
+    if (planner := _planner(hass, connection, msg)) is None:
         return
 
     @callback

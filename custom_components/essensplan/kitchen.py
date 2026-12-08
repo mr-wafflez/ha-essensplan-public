@@ -4,12 +4,13 @@ from datetime import datetime
 import logging
 from uuid import uuid4
 
-from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .listeners import Listeners
+from .model import meals_for
 from .cooking import (cleanup, cook, duration_label, expire, find_ingredient, initial_cooking, is_section,
                       parse_duration, scaled_amount, step_timers)
 
@@ -31,7 +32,7 @@ VOICE = {
 }
 
 
-class Kitchen:
+class Kitchen(Listeners):
     def __init__(self, hass, planner, notify_services=()):
         self.hass = hass
         self.planner = planner
@@ -59,15 +60,6 @@ class Kitchen:
             self._voice()
             self._voice = None
 
-    def subscribe(self, listener):
-        self.listeners.add(listener)
-        return lambda: self.listeners.discard(listener)
-
-    @callback
-    def _notify(self):
-        for listener in tuple(self.listeners):
-            listener()
-
     def snapshot(self):
         return {'sessions': self.state['sessions'], 'timers': self.state['timers'], 'active': self.state.get('active'),
                 'now': dt_util.utcnow().isoformat()}
@@ -76,8 +68,7 @@ class Kitchen:
         date, slot = payload.get('date'), payload.get('slot')
         if date is None:
             return None
-        meals = self.planner.state['plan'].get(date, [])
-        meals = [meals] if isinstance(meals, dict) else meals
+        meals = meals_for(self.planner.state, date)
         meal = meals[slot] if isinstance(slot, int) and 0 <= slot < len(meals) else None
         return meal.get('cook_servings', meal['servings']) if meal else None
 
@@ -92,7 +83,7 @@ class Kitchen:
             await self.store.async_save(new)
             self.state = new
             self._schedule()
-            self._notify()
+            self.notify()
             return self.snapshot(), ref
 
     async def _missing(self, payload):
@@ -136,7 +127,7 @@ class Kitchen:
                 return
             await self.store.async_save(self.state)
             self._schedule()
-        self._notify()
+        self.notify()
         for tid in rung:
             timer = self.state['timers'][tid]
             session = self.state['sessions'].get(timer.get('session_id')) or {}

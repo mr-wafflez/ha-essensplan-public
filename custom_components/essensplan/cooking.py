@@ -11,7 +11,7 @@ from decimal import ROUND_HALF_UP, Decimal
 import re
 from uuid import uuid4
 
-from .nutrition import key as text_key
+from .nutrition import is_section, key as text_key, parse_decimal
 
 MAX_SESSIONS = 8
 MAX_TIMERS = 10
@@ -28,12 +28,6 @@ _WORDS = {'ein': 1, 'eine': 1, 'einer': 1, 'einen': 1, 'zwei': 2, 'drei': 3, 'vi
 # "20 Minuten", "10-12 Min.", "1,5 Std", "ca. 45 min" in step texts.
 _STEP_TIME = re.compile(r'(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|bis)\s*(\d+(?:[.,]\d+)?))?\s*'
                         r'(Sekunden|Sek\.?|Minuten|Minute|Min\.?|Stunden|Stunde|Std\.?)(?![a-zäöü])', re.I)
-
-
-def is_section(text):
-    """A short line ending with a colon, such as "Für die Soße:", heads a section of a recipe."""
-    text = (text or '').strip()
-    return text.endswith(':') and '\n' not in text and 1 < len(text) <= 60
 
 
 def initial_cooking():
@@ -93,13 +87,7 @@ def _iso(moment):
 
 
 def _number(value, minimum, maximum, message):
-    try:
-        number = Decimal(str(value).replace(',', '.'))
-    except Exception as err:  # noqa: BLE001 - any parse problem is a user error
-        raise ValueError(message) from err
-    if not number.is_finite() or not minimum <= number <= maximum:
-        raise ValueError(message)
-    return format(number.normalize(), 'f')
+    return format(parse_decimal(value, minimum, maximum, message).normalize(), 'f')
 
 
 def _session(state, payload):

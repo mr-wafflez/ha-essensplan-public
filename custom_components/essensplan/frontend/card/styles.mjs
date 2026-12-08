@@ -1,4 +1,5 @@
 /* Styles of the Essensplan card; colors follow the Home Assistant theme. */
+import {asset} from './util.mjs';
 export const CARD_STYLES = `
       :host{display:block;color:var(--primary-text-color);font-family:var(--paper-font-body1_-_font-family, sans-serif)}
       *{box-sizing:border-box}ha-card{padding:18px;overflow:hidden}h2{font-size:22px;margin:4px 0 12px}h3{margin:12px 0 8px;font-size:18px}p{line-height:1.5}small,.muted{color:var(--secondary-text-color)}
@@ -141,7 +142,7 @@ export const CARD_STYLES = `
       ha-card{
         color:var(--ep-text);border-radius:26px;border:1px solid var(--ep-edge);
         background:var(--ep-surface);
-        background-image:url("/essensplan_static/kitchen-background.svg?v=0.22.0"),
+        background-image:url("${asset('kitchen-background.svg')}"),
           radial-gradient(ellipse at top left,#d9a47524,transparent 68%);
         background-size:min(100%,640px) auto,100% 360px;
         background-position:top right,top left;background-repeat:no-repeat;
@@ -173,7 +174,7 @@ export const CARD_STYLES = `
       dialog.cook,dialog.cook[open]{background:var(--primary-background-color,var(--ep-surface));border:none;border-radius:0;box-shadow:none;backdrop-filter:none}
       @supports (color:color-mix(in srgb,white,black)){
         ha-card{
-          background-image:url("/essensplan_static/kitchen-background.svg?v=0.22.0"),
+          background-image:url("${asset('kitchen-background.svg')}"),
             radial-gradient(ellipse at 2% 0%,color-mix(in srgb,#e6ad7d 20%,transparent),transparent 63%),
             radial-gradient(ellipse at 96% 16%,color-mix(in srgb,#9baa7f 18%,transparent),transparent 65%),
             radial-gradient(ellipse at 5% 100%,color-mix(in srgb,var(--ep-accent) 12%,transparent),transparent 66%);

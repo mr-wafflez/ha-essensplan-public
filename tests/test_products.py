@@ -50,7 +50,8 @@ class Session:
     def __init__(self, response):
         self.response, self.calls = response, []
 
-    def get(self, url, **kwargs):
+    def request(self, method, url, **kwargs):
+        assert method == 'GET'
         self.calls.append((url, kwargs))
         return self.response
 

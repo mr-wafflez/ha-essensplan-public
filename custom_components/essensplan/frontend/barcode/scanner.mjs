@@ -1,10 +1,10 @@
-const assets='/essensplan_static/barcode';
+const assets=new URL('.', import.meta.url).href.replace(/\/$/,'');
 let library;
 
 function loadReader() {
   if (!library) library=new Promise((resolve,reject)=>{
     const script=document.createElement('script');
-    script.src=assets+'/zxing-browser.min.js?v=0.22.0';
+    script.src=assets+'/zxing-browser.min.js';
     script.onload=()=>globalThis.ZXingBrowser ? resolve(globalThis.ZXingBrowser) : reject(new Error('Barcode-Scanner konnte nicht geladen werden.'));
     script.onerror=()=>reject(new Error('Barcode-Scanner konnte nicht geladen werden.'));
     document.head.append(script);

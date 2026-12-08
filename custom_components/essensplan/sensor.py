@@ -22,22 +22,23 @@ class MealSensor(SensorEntity):
     async def async_added_to_hass(self):
         self.async_on_remove(self.planner.subscribe(self.async_write_ha_state))
 
+    def _today(self):
+        state, today = self.planner.state, self.planner.today()
+        return state, today, [{'slot': slot, **meal, 'name': state['recipes'].get(meal['recipe_id'], {}).get('name')}
+                              for slot, meal in enumerate(meals_for(state, today)) if meal]
+
     @property
     def native_value(self):
-        data = self.planner.snapshot()
-        names = [data['recipes'][m['recipe_id']]['name'] for m in meals_for(data, data['today'])
-                 if m and m['recipe_id'] in data['recipes']]
-        return (' · '.join(names) or 'Noch nichts geplant')[:255]
+        _, _, meals = self._today()
+        return (' · '.join(m['name'] for m in meals if m['name']) or 'Noch nichts geplant')[:255]
 
     @property
     def extra_state_attributes(self):
-        data = self.planner.snapshot()
-        meals = [{'slot': slot, **meal, 'name': data['recipes'].get(meal['recipe_id'], {}).get('name')}
-                 for slot, meal in enumerate(meals_for(data, data['today'])) if meal]
+        state, today, meals = self._today()
         meal = meals[0] if meals else {}
-        return {'essensplan': True, 'revision': data['revision'], 'date': data['today'],
+        return {'essensplan': True, 'revision': state['revision'], 'date': today,
                 'recipe_id': meal.get('recipe_id'), 'servings': meal.get('servings'),
-                'meals_per_day': data['meals_per_day'], 'meals': meals}
+                'meals_per_day': self.planner.meals_per_day, 'meals': meals}
 
 
 class SyncSensor(SensorEntity):

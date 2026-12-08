@@ -22,7 +22,7 @@ function makeCard(config={mode:'today'}) {
  vm.runInNewContext(source,sandbox);
  const card=new Klass();card.setConfig(config);
  card.data={today:'2026-10-15',revision:0,recipes:{r1:{id:'r1',name:'Curry <b> & "',servings:'4',image:'',ingredients:[{quantity:'500',unit:'g',name:'Hähnchen'}],steps:['Schneiden <script>.','Garen.']}},
-  plan:{'2026-10-15':{recipe_id:'r1',servings:'2'}},shopping:[],shopping_week:'2026-10-12'};
+  plan:{'2026-10-15':[{recipe_id:'r1',servings:'2'}]},shopping:[],shopping_week:'2026-10-12'};
  card.render();
  return {card,root,tile,location,events};
 }

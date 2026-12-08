@@ -24,7 +24,7 @@ class ShoppingList(TodoListEntity):
     def todo_items(self):
         return [TodoItem(uid=i['uid'], summary=i['summary'],
                          status=TodoItemStatus.COMPLETED if i['completed'] else TodoItemStatus.NEEDS_ACTION)
-                for i in self.planner.snapshot()['shopping']]
+                for i in self.planner.shopping()]
 
     async def async_update_todo_item(self, item):
         original = next((i for i in self.todo_items if i.uid == item.uid), None)

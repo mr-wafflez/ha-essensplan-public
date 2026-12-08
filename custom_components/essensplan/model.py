@@ -1,13 +1,14 @@
 """Recipe validation and deterministic shopping aggregation, without HA dependencies."""
 from copy import deepcopy
 from datetime import date, timedelta
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import Decimal, localcontext
 from hashlib import sha256
 import re
 import unicodedata
 from uuid import uuid4
 
-from .nutrition import is_ignored, key as ingredient_key, validate_assignment, validate_ingredient
+from .nutrition import (is_ignored, is_ingredient_section, key as ingredient_key, parse_decimal, validate_assignment,
+                        validate_ingredient)
 
 UNITS = {'g': ('g', 1), 'kg': ('g', 1000), 'ml': ('ml', 1), 'l': ('ml', 1000),
          'stück': ('Stück', 1), 'stk': ('Stück', 1), 'el': ('EL', 1), 'tl': ('TL', 1),
@@ -15,13 +16,7 @@ UNITS = {'g': ('g', 1), 'kg': ('g', 1000), 'ml': ('ml', 1), 'l': ('ml', 1000),
 
 
 def number(value, minimum=Decimal('0.001'), maximum=Decimal('1000000')):
-    try:
-        result = Decimal(str(value).replace(',', '.'))
-    except (InvalidOperation, ValueError):
-        raise ValueError('Ungültige Menge') from None
-    if not result.is_finite() or not minimum <= result <= maximum:
-        raise ValueError('Menge außerhalb des erlaubten Bereichs')
-    return result
+    return parse_decimal(value, minimum, maximum, 'Ungültige Menge', 'Menge außerhalb des erlaubten Bereichs')
 
 
 def text(value, limit=200):
@@ -119,12 +114,8 @@ def apply_tags(recipe, payload, previous=None):
     previous = previous or {}
     category, tags = clean_tags(payload.get('category', previous.get('category')),
                                 payload.get('tags', previous.get('tags')))
-    recipe.pop('category', None)
-    recipe.pop('tags', None)
-    if category:
-        recipe['category'] = category
-    if tags:
-        recipe['tags'] = tags
+    set_optional(recipe, 'category', category)
+    set_optional(recipe, 'tags', tags)
 
 
 def is_meat(name, code=None):
@@ -232,6 +223,11 @@ def shopping_week(state, today):
     return chosen if chosen >= current else current
 
 
+def _uid(text):
+    """Stable shopping-item id; the text contains the week, so ids are week-specific."""
+    return sha256(text.encode()).hexdigest()[:24]
+
+
 def shopping(state, today, week=None):
     week = week or shopping_week(state, today)
     totals = {}
@@ -249,8 +245,8 @@ def shopping(state, today, week=None):
                     continue
                 scale = Decimal(meal.get('cook_servings', meal['servings'])) / Decimal(recipe['servings'])
                 for item in recipe['ingredients']:
-                    if item['quantity'] is None and item['name'].strip().endswith(':'):
-                        continue  # a section heading such as "Für die Soße:"
+                    if is_ingredient_section(item):
+                        continue
                     name = unicodedata.normalize('NFKC', item['name']).casefold().strip()
                     if item['quantity'] is None:
                         unspecified.setdefault(name, item['name'])
@@ -263,18 +259,18 @@ def shopping(state, today, week=None):
     for key, item in sorted(totals.items()):
         # Three decimals are enough for household quantities. Identity changes with quantity.
         qty = item['quantity'].quantize(Decimal('0.001')).normalize()
-        uid = sha256(f'{week}|{key!r}|{qty:f}'.encode()).hexdigest()[:24]
+        uid = _uid(f'{week}|{key!r}|{qty:f}')
         display_qty = format(qty, 'f').replace('.', ',')
         summary = f"{display_qty} {item['unit']} {item['name']}".replace('  ', ' ')
         result.append({'uid': uid, 'summary': summary, 'completed': uid in state['completed']})
     for name, display in sorted(unspecified.items()):
-        key = sha256(f'{week}|unmeasured|{name}'.encode()).hexdigest()[:24]
+        key = _uid(f'{week}|unmeasured|{name}')
         amount = state.get('shopping_amounts', {}).get(key)
         if amount:
             qty = format(Decimal(amount['quantity']).normalize(), 'f')
             unit = UNITS[amount['unit']][0]
             summary = ' '.join(part for part in (qty.replace('.', ','), unit, display) if part)
-            uid = sha256(f'{key}|{qty}|{unit}'.encode()).hexdigest()[:24]
+            uid = _uid(f'{key}|{qty}|{unit}')
         else:
             uid, summary = key, f'{display} (Menge offen)'
         result.append({'uid': uid, 'summary': summary, 'completed': uid in state['completed'],
@@ -282,232 +278,283 @@ def shopping(state, today, week=None):
     # Added by hand, e.g. marked as missing while cooking; they belong to one shopping week.
     for extra in state.get('extras', []):
         if extra['week'] == week:
-            uid = sha256(f"{week}|extra|{extra['id']}".encode()).hexdigest()[:24]
+            uid = _uid(f"{week}|extra|{extra['id']}")
             result.append({'uid': uid, 'summary': extra['text'], 'completed': uid in state['completed'],
                            'extra': extra['id']})
     return result
 
 
+def validate_minutes(minutes):
+    if minutes is not None and (type(minutes) is not int or not 1 <= minutes <= 1440):
+        raise ValueError('Zubereitungsdauer muss zwischen 1 und 1440 Minuten liegen')
+    return minutes
+
+
+def set_optional(record, field, value):
+    """Store a value, or drop the field when the value is empty."""
+    record.pop(field, None)
+    if value not in (None, '', [], 0):
+        record[field] = value
+
+
+def _recipe(state, payload):
+    recipe = state['recipes'].get(payload.get('id'))
+    if recipe is None:
+        raise ValueError('Rezept existiert nicht mehr')
+    return recipe
+
+
+def _same_rows(recipe, rows):
+    if not recipe or not isinstance(rows, list) or len(rows) != len(recipe['ingredients']):
+        raise ValueError('Die Zutatenliste hat sich geändert. Bitte neu laden.')
+
+
+def _plan_place(stamp, slot, slots, message):
+    day(stamp)
+    if type(slot) is not int or not 0 <= slot < slots:
+        raise ValueError(message)
+
+
+# One function per change. Each gets a copy of the state to change in place.
+
+def _save_recipe(state, payload, today, meals_per_day):
+    rid = payload.get('id')
+    if rid is not None and rid not in state['recipes']:
+        raise ValueError('Rezept existiert nicht mehr')
+    previous = state['recipes'].get(rid, {})
+    recipe = validate_recipe(payload, rid)
+    keep_assignments(previous.get('ingredients', []), recipe['ingredients'])
+    set_optional(recipe, 'minutes', validate_minutes(payload.get('minutes', previous.get('minutes'))))
+    for kept in ('favorite', 'note', 'rating', 'cooked_count', 'last_cooked'):
+        if previous.get(kept):
+            recipe[kept] = previous[kept]
+    apply_tags(recipe, payload, previous)
+    state['recipes'][recipe['id']] = recipe
+
+
+def _set_nutrition(state, payload, today, meals_per_day):
+    recipe = state['recipes'].get(payload['id'])
+    assignments = payload['assignments']
+    _same_rows(recipe, assignments)
+    for item, raw in zip(recipe['ingredients'], assignments):
+        set_optional(item, 'nutrition', validate_assignment(raw))
+
+
+def _set_ingredients(state, payload, today, meals_per_day):
+    set_ingredients(state, payload['items'])
+
+
+def _save_amounts(state, payload, today, meals_per_day):
+    recipe = state['recipes'].get(payload['id'])
+    items = payload['items']
+    _same_rows(recipe, items)
+    checked = validate_recipe({**recipe, 'ingredients': [
+        {'name': old['name'], 'quantity': new.get('quantity'), 'unit': new.get('unit', '')}
+        for old, new in zip(recipe['ingredients'], items)]}, recipe['id'])['ingredients']
+    keep_assignments(recipe['ingredients'], checked)
+    for item, new in zip(checked, items):
+        if new.get('use_list') is True:
+            item.pop('nutrition', None)
+    recipe['ingredients'] = checked
+    set_ingredients(state, payload.get('ingredients', []))
+
+
+def _set_tags(state, payload, today, meals_per_day):
+    items = payload.get('items')
+    if not isinstance(items, list) or not items or len(items) > 500:
+        raise ValueError('Höchstens 500 Rezepte pro Speichervorgang')
+    for item in items:
+        recipe = _recipe(state, item if isinstance(item, dict) else {})
+        apply_tags(recipe, item, dict(recipe))
+        if 'minutes' in item:  # optional in the same bulk change; null removes it
+            set_optional(recipe, 'minutes', validate_minutes(item['minutes']))
+
+
+def _favorite(state, payload, today, meals_per_day):
+    recipe = state['recipes'].get(payload['id'])
+    if not recipe or type(payload.get('favorite')) is not bool:
+        raise ValueError('Ungültiger Favorit')
+    recipe['favorite'] = payload['favorite']
+
+
+def _delete_recipe(state, payload, today, meals_per_day):
+    rid = payload['id']
+    if any(m and m['recipe_id'] == rid for meals in state['plan'].values() for m in meals):
+        raise ValueError('Rezept ist noch eingeplant. Bitte zuerst aus dem Plan entfernen.')
+    if rid not in state['recipes']:
+        raise ValueError('Unbekanntes Rezept')
+    del state['recipes'][rid]
+
+
+def _set_meal(state, payload, today, meals_per_day):
+    stamp = payload['date']
+    meals = state['plan'].get(stamp, [])
+    slot = payload.get('slot', 0)
+    # Retain access to occupied slots when the configured count is reduced.
+    _plan_place(stamp, slot, max(meals_per_day, len(meals)), 'Ungültiger Platz für ein Gericht')
+    rid = payload.get('recipe_id')
+    meal = None
+    if rid is not None:
+        if rid not in state['recipes']:
+            raise ValueError('Unbekanntes Rezept')
+        meal = {'recipe_id': rid, 'servings': str(number(payload['servings'], maximum=Decimal(100)))}
+        old = meals[slot] if slot < len(meals) else None
+        old = old if old and old['recipe_id'] == rid else {}
+        prepared = payload.get('prepared_from', old.get('prepared_from'))
+        cook = payload.get('cook_servings', old.get('cook_servings'))
+        if prepared is not None:
+            if not isinstance(prepared, dict) or cook is not None:
+                raise ValueError('Wähle entweder Kochen oder vorbereitete Portionen.')
+            meal['prepared_from'] = {'date': prepared['date'], 'slot': prepared['slot']}
+        if cook is not None and cook != '':
+            quantity = number(cook, minimum=Decimal(meal['servings']), maximum=Decimal(100))
+            meal['cook_servings'] = str(quantity)
+        if (old.get('cooked') and prepared is None and
+                Decimal(old.get('cook_servings', old['servings'])) ==
+                Decimal(meal.get('cook_servings', meal['servings']))):
+            meal['cooked'] = True
+    meals.extend([None] * (slot + 1 - len(meals)))
+    meals[slot] = meal
+    # Trim trailing gaps only; removing lunch must never move dinner.
+    while meals and meals[-1] is None:
+        meals.pop()
+    if meals:
+        state['plan'][stamp] = meals
+    else:
+        state['plan'].pop(stamp, None)
+    leftover = payload.get('leftover')
+    if leftover is not None:
+        if not isinstance(leftover, dict) or not meal or 'prepared_from' in meal:
+            raise ValueError('Reste können nur mit einem Kochtag eingeplant werden.')
+        leftover_date, leftover_slot = leftover['date'], leftover['slot']
+        _plan_place(leftover_date, leftover_slot, meals_per_day, 'Ungültiger Platz für die Reste.')
+        if (leftover_date, leftover_slot) <= (stamp, slot):
+            raise ValueError('Plane die Reste nach dem Kochtag ein.')
+        target = state['plan'].setdefault(leftover_date, [])
+        if leftover_slot < len(target) and target[leftover_slot] is not None:
+            raise ValueError('Der Platz für die Reste ist schon belegt. Wähle einen freien Platz.')
+        servings = number(leftover['servings'], maximum=Decimal(100))
+        target.extend([None] * (leftover_slot + 1 - len(target)))
+        target[leftover_slot] = {'recipe_id': rid, 'servings': str(servings),
+                                 'prepared_from': {'date': stamp, 'slot': slot}}
+    validate_prepared_meals(state['plan'])
+
+
+def _mark_cooked(state, payload, today, meals_per_day):
+    stamp, slot = payload['date'], payload['slot']
+    meals = state['plan'].get(stamp, [])
+    _plan_place(stamp, slot, len(meals), 'Ungültiger Kochplatz.')
+    meal = meals[slot]
+    if not meal or 'prepared_from' in meal or type(payload.get('cooked')) is not bool:
+        raise ValueError('Nur frisch geplante Gerichte können als gekocht markiert werden.')
+    if payload['cooked'] and stamp > today:
+        raise ValueError('Ein zukünftiger Kochtag kann noch nicht abgehakt werden.')
+    set_optional(meal, 'cooked', payload['cooked'] or None)
+
+
+def _shopping_week(state, payload, today, meals_per_day):
+    state['shopping_week'] = monday(payload['date'])
+
+
+def _shopping_amount(state, payload, today, meals_per_day):
+    key = payload['key']
+    if key not in {i.get('amount_key') for i in shopping(state, today) if i.get('amount_key')}:
+        raise ValueError('Einkaufsposition existiert nicht mehr')
+    amounts = state.setdefault('shopping_amounts', {})
+    if payload.get('quantity') in (None, ''):
+        amounts.pop(key, None)
+    else:
+        unit = payload.get('unit', '').strip().lower()
+        if unit not in UNITS:
+            raise ValueError('Unbekannte Einheit')
+        amounts[key] = {'quantity': str(number(payload['quantity'])), 'unit': unit}
+
+
+def _add_extra(state, payload, today, meals_per_day):
+    extra_id, label = payload.get('id'), text(payload.get('text'))
+    if not isinstance(extra_id, str) or not re.fullmatch(r'[0-9a-f]{32}', extra_id):
+        raise ValueError('Ungültige Kennung')
+    week = shopping_week(state, today)
+    # Old weeks are gone from the list anyway; keep the stored list short.
+    oldest = monday((day(today) - timedelta(days=56)).isoformat())
+    state['extras'] = [e for e in state['extras'] if e['week'] >= oldest and e['id'] != extra_id]
+    if sum(1 for e in state['extras'] if e['week'] == week) >= 100:
+        raise ValueError('Höchstens 100 zusätzliche Einträge pro Woche')
+    state['extras'].append({'id': extra_id, 'text': label, 'week': week})
+
+
+def _remove_extra(state, payload, today, meals_per_day):
+    before = len(state['extras'])
+    state['extras'] = [e for e in state['extras'] if e['id'] != payload.get('id')]
+    if len(state['extras']) == before:
+        raise ValueError('Eintrag existiert nicht mehr')
+
+
+def _recipe_feedback(state, payload, today, meals_per_day):
+    recipe = _recipe(state, payload)
+    if 'note' in payload:
+        note = payload['note']
+        if not isinstance(note, str) or len(note) > 2000:
+            raise ValueError('Notiz ist zu lang')
+        set_optional(recipe, 'note', note.strip())
+    if 'rating' in payload:
+        rating = payload['rating']
+        if rating is not None and (type(rating) is not int or not 1 <= rating <= 5):
+            raise ValueError('Bewertung von 1 bis 5 Sternen')
+        set_optional(recipe, 'rating', rating)
+    if 'image' in payload:
+        recipe['image'] = validate_image(payload['image'])
+    if payload.get('cooked') is True:
+        recipe['cooked_count'] = recipe.get('cooked_count', 0) + 1
+        recipe['last_cooked'] = today
+
+
+def _complete(state, payload, today, meals_per_day):
+    uid = payload['uid']
+    if uid not in {i['uid'] for i in shopping(state, today)}:
+        raise ValueError('Einkaufsposition existiert nicht mehr')
+    if type(payload.get('completed')) is not bool:
+        raise ValueError('completed muss true oder false sein')
+    completed = set(state['completed'])
+    if payload['completed']:
+        completed.add(uid)
+    else:
+        completed.discard(uid)
+    state['completed'] = sorted(completed)
+
+
+OPERATIONS = {
+    'save_recipe': _save_recipe, 'delete_recipe': _delete_recipe, 'set_meal': _set_meal,
+    'shopping_week': _shopping_week, 'complete': _complete, 'favorite': _favorite,
+    'shopping_amount': _shopping_amount, 'mark_cooked': _mark_cooked, 'set_nutrition': _set_nutrition,
+    'set_ingredients': _set_ingredients, 'save_amounts': _save_amounts, 'set_tags': _set_tags,
+    'add_extra': _add_extra, 'remove_extra': _remove_extra, 'recipe_feedback': _recipe_feedback,
+}
+NUTRITION_OPERATIONS = {'set_nutrition', 'set_ingredients', 'save_amounts'}
+
+
+def _keep_checks(state, today):
+    """Drop check marks of items that are gone. UIDs are week-specific; checks of the shown
+    week and of every later planned week stay, so planning ahead cannot erase them. Past
+    weeks are never shown again, so their checks are not kept."""
+    first = monday(today)
+    weeks = {shopping_week(state, today): {}}
+    for stamp, meals in state['plan'].items():
+        week = monday(stamp)
+        if week >= first:
+            weeks.setdefault(week, {})[stamp] = meals
+    current_ids = {i['uid'] for week, plan in weeks.items()
+                   for i in shopping({**state, 'plan': plan}, today, week)}
+    state['completed'] = [uid for uid in state['completed'] if uid in current_ids]
+
+
 def mutate(state, operation, payload, today, meals_per_day=1):
     """Apply one transaction to a copy. Caller persists before publishing."""
-    result = normalize_state(state)
-    if operation == 'save_recipe':
-        rid = payload.get('id')
-        if rid is not None and rid not in result['recipes']:
-            raise ValueError('Rezept existiert nicht mehr')
-        recipe = validate_recipe(payload, rid)
-        keep_assignments(result['recipes'].get(rid, {}).get('ingredients', []), recipe['ingredients'])
-        minutes = payload.get('minutes', result['recipes'].get(rid, {}).get('minutes'))
-        if minutes is not None:
-            if type(minutes) is not int or not 1 <= minutes <= 1440:
-                raise ValueError('Zubereitungsdauer muss zwischen 1 und 1440 Minuten liegen')
-            recipe['minutes'] = minutes
-        for kept in ('favorite', 'note', 'rating', 'cooked_count', 'last_cooked'):
-            if result['recipes'].get(rid, {}).get(kept):
-                recipe[kept] = result['recipes'][rid][kept]
-        apply_tags(recipe, payload, result['recipes'].get(rid))
-        result['recipes'][recipe['id']] = recipe
-    elif operation == 'set_nutrition':
-        recipe = result['recipes'].get(payload['id'])
-        assignments = payload['assignments']
-        if not recipe or not isinstance(assignments, list) or len(assignments) != len(recipe['ingredients']):
-            raise ValueError('Die Zutatenliste hat sich geändert. Bitte neu laden.')
-        for item, raw in zip(recipe['ingredients'], assignments):
-            assignment = validate_assignment(raw)
-            if assignment:
-                item['nutrition'] = assignment
-            else:
-                item.pop('nutrition', None)
-    elif operation == 'set_ingredients':
-        set_ingredients(result, payload['items'])
-    elif operation == 'save_amounts':
-        recipe = result['recipes'].get(payload['id'])
-        items = payload['items']
-        if not recipe or not isinstance(items, list) or len(items) != len(recipe['ingredients']):
-            raise ValueError('Die Zutatenliste hat sich geändert. Bitte neu laden.')
-        checked = validate_recipe({**recipe, 'ingredients': [
-            {'name': old['name'], 'quantity': new.get('quantity'), 'unit': new.get('unit', '')}
-            for old, new in zip(recipe['ingredients'], items)]}, recipe['id'])['ingredients']
-        keep_assignments(recipe['ingredients'], checked)
-        for item, new in zip(checked, items):
-            if new.get('use_list') is True:
-                item.pop('nutrition', None)
-        recipe['ingredients'] = checked
-        set_ingredients(result, payload.get('ingredients', []))
-    elif operation == 'set_tags':
-        items = payload.get('items')
-        if not isinstance(items, list) or not items or len(items) > 500:
-            raise ValueError('Höchstens 500 Rezepte pro Speichervorgang')
-        for item in items:
-            recipe = result['recipes'].get(item.get('id')) if isinstance(item, dict) else None
-            if recipe is None:
-                raise ValueError('Rezept existiert nicht mehr')
-            apply_tags(recipe, item, dict(recipe))
-            if 'minutes' in item:
-                # Optional in the same bulk change: the preparation time; null removes it.
-                minutes = item['minutes']
-                if minutes is not None and (type(minutes) is not int or not 1 <= minutes <= 1440):
-                    raise ValueError('Zubereitungsdauer muss zwischen 1 und 1440 Minuten liegen')
-                recipe.pop('minutes', None)
-                if minutes is not None:
-                    recipe['minutes'] = minutes
-    elif operation == 'favorite':
-        recipe = result['recipes'].get(payload['id'])
-        if not recipe or type(payload.get('favorite')) is not bool:
-            raise ValueError('Ungültiger Favorit')
-        recipe['favorite'] = payload['favorite']
-    elif operation == 'delete_recipe':
-        rid = payload['id']
-        if any(m and m['recipe_id'] == rid for meals in result['plan'].values() for m in meals):
-            raise ValueError('Rezept ist noch eingeplant. Bitte zuerst aus dem Plan entfernen.')
-        if rid not in result['recipes']:
-            raise ValueError('Unbekanntes Rezept')
-        del result['recipes'][rid]
-    elif operation == 'set_meal':
-        stamp = payload['date']
-        day(stamp)
-        meals = result['plan'].get(stamp, [])
-        slot = payload.get('slot', 0)
-        # Retain access to occupied slots when the configured count is reduced.
-        if type(slot) is not int or not 0 <= slot < max(meals_per_day, len(meals)):
-            raise ValueError('Ungültiger Platz für ein Gericht')
-        rid = payload.get('recipe_id')
-        meal = None
-        if rid is not None:
-            if rid not in result['recipes']:
-                raise ValueError('Unbekanntes Rezept')
-            meal = {'recipe_id': rid, 'servings': str(number(payload['servings'], maximum=Decimal(100)))}
-            old = meals[slot] if slot < len(meals) else None
-            old = old if old and old['recipe_id'] == rid else {}
-            prepared = payload.get('prepared_from', old.get('prepared_from'))
-            cook = payload.get('cook_servings', old.get('cook_servings'))
-            if prepared is not None:
-                if not isinstance(prepared, dict) or cook is not None:
-                    raise ValueError('Wähle entweder Kochen oder vorbereitete Portionen.')
-                meal['prepared_from'] = {'date': prepared['date'], 'slot': prepared['slot']}
-            if cook is not None and cook != '':
-                quantity = number(cook, minimum=Decimal(meal['servings']), maximum=Decimal(100))
-                meal['cook_servings'] = str(quantity)
-            if (old.get('cooked') and prepared is None and
-                    Decimal(old.get('cook_servings', old['servings'])) ==
-                    Decimal(meal.get('cook_servings', meal['servings']))):
-                meal['cooked'] = True
-        meals.extend([None] * (slot + 1 - len(meals)))
-        meals[slot] = meal
-        # Trim trailing gaps only; removing lunch must never move dinner.
-        while meals and meals[-1] is None:
-            meals.pop()
-        if meals:
-            result['plan'][stamp] = meals
-        else:
-            result['plan'].pop(stamp, None)
-        leftover = payload.get('leftover')
-        if leftover is not None:
-            if not isinstance(leftover, dict) or not meal or 'prepared_from' in meal:
-                raise ValueError('Reste können nur mit einem Kochtag eingeplant werden.')
-            leftover_date, leftover_slot = leftover['date'], leftover['slot']
-            day(leftover_date)
-            if type(leftover_slot) is not int or not 0 <= leftover_slot < meals_per_day:
-                raise ValueError('Ungültiger Platz für die Reste.')
-            if (leftover_date, leftover_slot) <= (stamp, slot):
-                raise ValueError('Plane die Reste nach dem Kochtag ein.')
-            target = result['plan'].setdefault(leftover_date, [])
-            if leftover_slot < len(target) and target[leftover_slot] is not None:
-                raise ValueError('Der Platz für die Reste ist schon belegt. Wähle einen freien Platz.')
-            servings = number(leftover['servings'], maximum=Decimal(100))
-            target.extend([None] * (leftover_slot + 1 - len(target)))
-            target[leftover_slot] = {'recipe_id': rid, 'servings': str(servings),
-                                     'prepared_from': {'date': stamp, 'slot': slot}}
-        validate_prepared_meals(result['plan'])
-    elif operation == 'mark_cooked':
-        stamp, slot = payload['date'], payload['slot']
-        day(stamp)
-        meals = result['plan'].get(stamp, [])
-        if type(slot) is not int or not 0 <= slot < len(meals):
-            raise ValueError('Ungültiger Kochplatz.')
-        meal = meals[slot]
-        if not meal or 'prepared_from' in meal or type(payload.get('cooked')) is not bool:
-            raise ValueError('Nur frisch geplante Gerichte können als gekocht markiert werden.')
-        if payload['cooked']:
-            if stamp > today:
-                raise ValueError('Ein zukünftiger Kochtag kann noch nicht abgehakt werden.')
-            meal['cooked'] = True
-        else:
-            meal.pop('cooked', None)
-    elif operation == 'shopping_week':
-        result['shopping_week'] = monday(payload['date'])
-    elif operation == 'shopping_amount':
-        key = payload['key']
-        if key not in {i.get('amount_key') for i in shopping(result, today) if i.get('amount_key')}:
-            raise ValueError('Einkaufsposition existiert nicht mehr')
-        amounts = result.setdefault('shopping_amounts', {})
-        if payload.get('quantity') in (None, ''):
-            amounts.pop(key, None)
-        else:
-            unit = payload.get('unit', '').strip().lower()
-            if unit not in UNITS:
-                raise ValueError('Unbekannte Einheit')
-            amounts[key] = {'quantity': str(number(payload['quantity'])), 'unit': unit}
-    elif operation == 'add_extra':
-        extra_id, label = payload.get('id'), text(payload.get('text'))
-        if not isinstance(extra_id, str) or not re.fullmatch(r'[0-9a-f]{32}', extra_id):
-            raise ValueError('Ungültige Kennung')
-        week = shopping_week(result, today)
-        # Old weeks are gone from the list anyway; keep the stored list short.
-        result['extras'] = [e for e in result['extras'] if e['week'] >= monday((day(today) - timedelta(days=56)).isoformat())
-                            and e['id'] != extra_id]
-        if sum(1 for e in result['extras'] if e['week'] == week) >= 100:
-            raise ValueError('Höchstens 100 zusätzliche Einträge pro Woche')
-        result['extras'].append({'id': extra_id, 'text': label, 'week': week})
-    elif operation == 'remove_extra':
-        before = len(result['extras'])
-        result['extras'] = [e for e in result['extras'] if e['id'] != payload.get('id')]
-        if len(result['extras']) == before:
-            raise ValueError('Eintrag existiert nicht mehr')
-    elif operation == 'recipe_feedback':
-        recipe = result['recipes'].get(payload.get('id'))
-        if recipe is None:
-            raise ValueError('Rezept existiert nicht mehr')
-        if 'note' in payload:
-            note = payload['note']
-            if not isinstance(note, str) or len(note) > 2000:
-                raise ValueError('Notiz ist zu lang')
-            recipe.pop('note', None)
-            if note.strip():
-                recipe['note'] = note.strip()
-        if 'rating' in payload:
-            rating = payload['rating']
-            if rating is not None and (type(rating) is not int or not 1 <= rating <= 5):
-                raise ValueError('Bewertung von 1 bis 5 Sternen')
-            recipe.pop('rating', None)
-            if rating:
-                recipe['rating'] = rating
-        if 'image' in payload:
-            recipe['image'] = validate_image(payload['image'])
-        if payload.get('cooked') is True:
-            recipe['cooked_count'] = recipe.get('cooked_count', 0) + 1
-            recipe['last_cooked'] = today
-    elif operation == 'complete':
-        uid = payload['uid']
-        if uid not in {i['uid'] for i in shopping(result, today)}:
-            raise ValueError('Einkaufsposition existiert nicht mehr')
-        completed = set(result['completed'])
-        if payload.get('completed') is True:
-            completed.add(uid)
-        elif payload.get('completed') is False:
-            completed.discard(uid)
-        else:
-            raise ValueError('completed muss true oder false sein')
-        result['completed'] = sorted(completed)
-    else:
+    apply = OPERATIONS.get(operation)
+    if apply is None:
         raise ValueError('Unbekannte Aktion')
-    # UIDs are week-specific. Keep checks of every planned week, so planning
-    # ahead (which switches the shopping week) cannot erase this week's checks.
-    weeks = {shopping_week(result, today): {}}
-    for stamp, meals in result['plan'].items():
-        weeks.setdefault(monday(stamp), {})[stamp] = meals
-    current_ids = {i['uid'] for week, plan in weeks.items()
-                   for i in shopping({**result, 'plan': plan}, today, week)}
-    result['completed'] = [uid for uid in result['completed'] if uid in current_ids]
+    result = normalize_state(state)
+    apply(result, payload, today, meals_per_day)
+    _keep_checks(result, today)
     result['revision'] += 1
     return result

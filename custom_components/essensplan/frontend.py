@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import logging
 from pathlib import Path
+import re
 from urllib.parse import urlsplit
 
 from homeassistant.components import frontend, panel_custom
@@ -15,8 +16,12 @@ from .const import DOMAIN, VERSION
 _LOGGER = logging.getLogger(__name__)
 DATA_FRONTEND = f'{DOMAIN}_frontend'
 URL_BASE = '/essensplan_static'
-CARD_URL = f'{URL_BASE}/essensplan-card.js?v={VERSION}'
-PANEL_URL = f'{URL_BASE}/essensplan-panel.js?v={VERSION}'
+# The version is part of the path, so every module, image and worker the card loads
+# relatively is fetched fresh after an update and can be cached for good until then.
+VERSIONED_URL = f'{URL_BASE}/{VERSION}'
+CARD_URL = f'{VERSIONED_URL}/essensplan-card.js'
+PANEL_URL = f'{VERSIONED_URL}/essensplan-panel.js'
+_CARD_PATH = re.compile(rf'(?:/local|{URL_BASE}(?:/[^/]+)?)/essensplan-card\.js')
 
 
 @dataclass
@@ -28,8 +33,11 @@ async def async_register_frontend(hass):
     """Static routes live for the HA process, including entry reloads."""
     if DATA_FRONTEND in hass.data:
         return
+    folder = str(Path(__file__).parent / 'frontend')
+    # The unversioned path stays for dashboards that name it in YAML resources.
     await hass.http.async_register_static_paths([
-        StaticPathConfig(URL_BASE, str(Path(__file__).parent / 'frontend'), True),
+        StaticPathConfig(VERSIONED_URL, folder, True),
+        StaticPathConfig(URL_BASE, folder, True),
     ])
     frontend.add_extra_js_url(hass, CARD_URL)
     hass.data[DATA_FRONTEND] = FrontendState()
@@ -39,9 +47,7 @@ def _owns_resource(url):
     if not isinstance(url, str):
         return False
     parsed = urlsplit(url)
-    return not parsed.scheme and not parsed.netloc and parsed.path in {
-        '/local/essensplan-card.js', f'{URL_BASE}/essensplan-card.js',
-    }
+    return not parsed.scheme and not parsed.netloc and bool(_CARD_PATH.fullmatch(parsed.path))
 
 
 def _has_card(value):

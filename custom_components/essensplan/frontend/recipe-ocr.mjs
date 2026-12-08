@@ -1,4 +1,5 @@
-const assets = '/essensplan_static/ocr';
+// Next to this module, so the versioned path of the integration applies.
+const assets = new URL('./ocr', import.meta.url).href;
 let engine;
 
 function loadEngine() {
@@ -24,7 +25,7 @@ export async function recognizeRecipe(files, progress = () => {}, signal) {
   signal?.throwIfAborted();
   const Tesseract = await loadEngine();
   signal?.throwIfAborted();
-  const local = location.origin + assets;
+  const local = assets;
   let index=0;
   const worker = await Tesseract.createWorker('deu', 1, {
     workerPath: local + '/worker.min.js',
