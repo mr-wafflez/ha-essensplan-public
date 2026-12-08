@@ -257,10 +257,28 @@ class ModelTests(unittest.TestCase):
         uid=model.shopping(self.state,TODAY)[0]['uid']
         self.change('complete',{'uid':uid,'completed':True})
         self.plan(a,date='2026-10-19')
-        self.assertEqual(self.state['shopping_week'],'2026-10-19')
+        self.change('shopping_week',{'date':'2026-10-19'})
         self.assertEqual(len(model.shopping(self.state,TODAY)),1)
         self.assertFalse(model.shopping(self.state,TODAY)[0]['completed'])
         self.assertEqual(model.monday('2027-01-01'),'2026-12-28')
+
+    def test_planning_never_switches_the_shopping_week(self):
+        a=self.add();self.plan(a)
+        uid=model.shopping(self.state,TODAY)[0]['uid']
+        self.change('complete',{'uid':uid,'completed':True})
+        self.plan(a,date='2026-10-19')
+        self.assertEqual(model.shopping_week(self.state,TODAY),'2026-10-12')
+        self.assertEqual([i['uid'] for i in model.shopping(self.state,TODAY)],[uid])
+        self.assertTrue(model.shopping(self.state,TODAY)[0]['completed'])
+
+    def test_chosen_shopping_week_holds_until_it_has_passed(self):
+        a=self.add();self.plan(a,date='2026-10-19')
+        self.change('shopping_week',{'date':'2026-10-19'})
+        self.assertEqual(model.shopping_week(self.state,TODAY),'2026-10-19')
+        self.assertEqual(model.shopping_week(self.state,'2026-10-25'),'2026-10-19')
+        self.assertEqual(model.shopping_week(self.state,'2026-10-26'),'2026-10-26')
+        self.change('shopping_week',{'date':'2026-10-05'})
+        self.assertEqual(model.shopping_week(self.state,TODAY),'2026-10-12')
 
     def test_planning_another_week_keeps_checks_of_the_current_week(self):
         a=self.add();self.plan(a)
@@ -353,6 +371,7 @@ class ModelTests(unittest.TestCase):
         self.assertFalse(item['completed'])
         self.assertIsNone(self.state['recipes'][rid]['ingredients'][0]['quantity'])
         self.plan(rid, date='2026-10-20')
+        self.change('shopping_week', {'date':'2026-10-20'})
         self.assertEqual(model.shopping(self.state,TODAY)[0]['summary'], 'Paprika (Menge offen)')
         self.change('shopping_week', {'date':TODAY})
         self.assertEqual(model.shopping(self.state,TODAY)[0]['summary'], '2 Stück Paprika')

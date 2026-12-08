@@ -1,5 +1,5 @@
 /* Today, week plan, slot actions and recipe detail. Mixed into the card class. */
-import {esc, offsetDay, monday, labelDate, pretty, ingredientListHTML, stepListHTML, scaleStepText, isIngredientSection} from './util.mjs?v=0.21.0';
+import {esc, offsetDay, monday, labelDate, pretty, ingredientListHTML, stepListHTML, scaleStepText, isIngredientSection} from './util.mjs?v=0.22.0';
 
 export const planMethods = {
   todayHTML() {
@@ -32,16 +32,18 @@ export const planMethods = {
       if (meal?.cooked) recent.set(meal.recipe_id,stamp);
     }
     const dialog=document.createElement('dialog');
+    dialog.className='sheet';
     dialog.setAttribute('aria-labelledby','picker-title');
     // No autofocus on the search: on phones it would open the keyboard over the recipes.
-    dialog.innerHTML=`<h2 id="picker-title" tabindex="-1" autofocus>Rezept auswählen</h2><p>${esc(labelDate(date))} · Gericht ${slot+1}</p>
+    dialog.innerHTML=`<div class="sheet-head"><h2 id="picker-title" tabindex="-1" autofocus>Rezept auswählen</h2><button type="button" data-close aria-label="Schließen">✕</button></div>
+      <p class="sheet-sub">${esc(labelDate(date))} · Gericht ${slot+1}</p>
       <label>Rezepte oder Zutaten suchen<input type="search"></label>
       <label>Rezeptauswahl<select><option value="">Alle Rezepte</option><option value="favorites">Favoriten</option>
       <option value="recent">Zuletzt gekocht</option>${(()=>{const options=this.tagFilterOptions();
         const group=(label,items)=>items.length?`<optgroup label="${label}">${items.map(o=>`<option value="${esc(o.key)}">${esc(o.label)} (${o.count})</option>`).join('')}</optgroup>`:'';
         return group('Kategorie',options.filter(o=>o.category))+group('Tags',options.filter(o=>!o.category));})()}</select></label>
       <p role="alert" id="dialog-error"></p>
-      <div class="picker-list picker-grid" aria-live="polite"></div><button type="button" data-close>Abbrechen</button>`;
+      <div class="picker-list picker-grid sheet-scroll" aria-live="polite"></div>`;
     const search=dialog.querySelector('input'), filter=dialog.querySelector('select'), list=dialog.querySelector('.picker-list');
     const error=dialog.querySelector('#dialog-error');
     const recipes=Object.values(this.data.recipes);
@@ -104,14 +106,15 @@ export const planMethods = {
     const days=Array.from({length:14},(_,i)=>offsetDay(this.data.today,i));
     const short=stamp=>new Date(`${stamp}T12:00:00`).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
     const dialog=document.createElement('dialog');
+    dialog.className='sheet';
     dialog.setAttribute('aria-labelledby','quick-title');
-    dialog.innerHTML=`<h2 id="quick-title">${esc(r.name)} einplanen</h2>
-      <p class="muted">Tag antippen: ${esc(pretty(Number(r.servings)))} Portionen am nächsten freien Platz.</p><p role="alert" id="dialog-error"></p>
-      <div class="quick-days">${days.map((stamp,i)=>{
+    dialog.innerHTML=`<div class="sheet-head"><h2 id="quick-title" tabindex="-1" autofocus>${esc(r.name)} einplanen</h2><button type="button" data-close aria-label="Schließen">✕</button></div>
+      <p class="muted sheet-sub">Tag antippen: ${esc(pretty(Number(r.servings)))} Portionen am nächsten freien Platz.</p><p role="alert" id="dialog-error"></p>
+      <div class="quick-days sheet-scroll">${days.map((stamp,i)=>{
         const free=this.firstFreeSlot(stamp), names=this.mealsFor(stamp).filter(Boolean).map(m=>this.data.recipes[m.recipe_id]?.name || '?');
         return `<button type="button" class="quick-day" data-quick-day="${stamp}"${free<0?' disabled':''}><strong>${esc(i===0?'Heute':i===1?'Morgen':short(stamp))}</strong><small>${free<0?'Voll · ':''}${esc(names.join(' · ') || 'frei')}</small></button>`;
       }).join('')}</div>
-      <div class="actions"><button type="button" data-more-options>Mehr Optionen: Datum, Portionen, Mealprep …</button><button type="button" data-close>Abbrechen</button></div>`;
+      <div class="actions"><button type="button" data-more-options>Mehr Optionen: Datum, Portionen, Mealprep …</button></div>`;
     dialog.querySelectorAll('[data-quick-day]').forEach(el=>el.onclick=()=>{
       const stamp=el.dataset.quickDay, slot=this.firstFreeSlot(stamp);
       if (this.data.revision!==revision || slot<0) {
@@ -136,7 +139,7 @@ export const planMethods = {
       ${Array.from({length:7},(_,i)=>{const stamp=offsetDay(this.week,i),count=this.slotCount(stamp);
         return `<section class="day ${stamp===this.data.today?'today':''}" data-date="${stamp}"><div class="day-head"><strong>${esc(labelDate(stamp))}</strong>${stamp===this.data.today?'<span class="badge">Heute</span>':''}</div>
         ${Array.from({length:count},(_,slot)=>this.slotHTML(stamp,slot,count)).join('')}</section>`;}).join('')}
-      <p class="hint">Tippe auf ein Gericht, um es zu ändern, oder auf einen freien Platz, um ein Rezept zu wählen. Änderungen gelten sofort und stellen die Einkaufsliste auf diese Woche um.</p>
+      <p class="hint">Tippe auf ein Gericht, um es zu ändern, oder auf einen freien Platz, um ein Rezept zu wählen. Änderungen gelten sofort. Die Einkaufsliste bleibt auf ihrer Woche, bis du sie umstellst.</p>
       <div class="actions"><button type="button" data-act="shopping-week">Einkaufsliste für diese Woche anzeigen</button></div>
       <p class="hint">Gerichte pro Tag: ${this.data.meals_per_day || 1}. Änderbar unter Einstellungen → Geräte & Dienste → Essensplan → Konfigurieren (1–6). Bereits belegte zusätzliche Plätze bleiben erhalten.</p>`;
   },

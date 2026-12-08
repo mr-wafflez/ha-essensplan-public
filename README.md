@@ -182,7 +182,7 @@ danach mit einem Tipp auf das Gericht, oder vorher über **Mehr Optionen** (Datu
 Portionen, Mealprep, Ersetzen eines belegten Platzes). Die Auswahl lässt sich auf
 Favoriten, **Zuletzt gekocht**, eine Kategorie oder einen Tag einschränken; auf dem
 Handy öffnet sich die Tastatur erst, wenn du ins Suchfeld tippst. Die Einkaufsliste
-wird wie bei Änderungen im Wochenplan aktualisiert.
+wird neu berechnet; ihre Woche ändert sich dadurch nicht.
 
 Am Kochplatz stehen die noch unverplanten Portionen und **Reste einplanen**.
 Mit **Als gekocht markieren** bestätigst du ab dem Kochtag die Zubereitung.
@@ -387,7 +387,7 @@ ohne diese Pfade wechseln weiterhin innerhalb der Karte. Bestehende
 1. Öffne „Rezepte“ und drücke „+ Rezept“.
 2. Trage Name und Grundportionen ein. Zutaten, Zubereitung, Dauer und Bild kannst du sofort oder später ergänzen.
 3. Speichere das Rezept. Unter „Woche“ einen freien Platz antippen und das Rezept antippen – fertig. Die Anzahl der Plätze ist in den Integrationseinstellungen wählbar.
-4. Die Einkaufsliste wird bei jeder Änderung automatisch auf die bearbeitete Woche gestellt und neu berechnet. Die Listenüberschrift zeigt den Zeitraum. Wochenweise Blättern allein verändert sie nicht.
+4. Die Einkaufsliste zeigt die aktuelle Woche und wird bei jeder Änderung neu berechnet. Mit den Pfeilen in der Einkaufsliste wählst du eine spätere Woche, zum Beispiel wenn du am Wochenende für die nächste Woche einkaufst. Einplanen stellt sie nicht um.
 5. Ein Gericht antippen und „Aus dem Plan entfernen“ wählen entfernt nur das Gericht dieses Platzes.
 6. Tageskachel antippen: Zutaten und Zubereitung, mit Zurück-Button. Ist heute noch nichts geplant, öffnet sie die Rezeptauswahl. Gedrückt halten: Wochenplan.
 
@@ -430,8 +430,8 @@ Wie andere native HA-Bilder ist ein hochgeladenes Rezeptbild über seine zufäll
 - Zutaten ohne Mengenangabe erscheinen pro Zutat und Einkaufswoche einmal als „Menge offen“. Sie bleiben von bezifferten Mengen derselben Zutat getrennt.
 - Über **Menge ergänzen** kannst du im Essensplan die offene Menge für diese Einkaufswoche eintragen. Das Rezept bleibt unverändert. Eine leere Menge setzt den Eintrag zurück.
 - Unveränderte Positionen derselben Einkaufswoche behalten ihren Haken. Ändert sich die Gesamtmenge, wird die Position erneut offen.
-- Beim Wechsel der Einkaufswoche werden die Haken zurückgesetzt. Alte Wochen behalten keine getrennte Einkaufs-Historie.
-- Nach einer Planänderung bezieht sich die Liste auf genau diese Woche. „Einkaufsliste für diese Woche anzeigen“ wählt eine Woche ohne Planänderung ausdrücklich aus.
+- Haken gehören zu ihrer Woche. Wechselst du die Einkaufswoche und wieder zurück, sind sie noch da, solange in der Woche Gerichte geplant sind.
+- Die Einkaufswoche wechselt nur über die Pfeile in der Einkaufsliste oder **Einkaufsliste für diese Woche anzeigen** im Wochenplan, nie durch Einplanen. Eine gewählte Woche bleibt, bis sie vorbei ist; danach zeigt die Liste von selbst die aktuelle Woche.
 - Die Liste enthält alle geplanten Tage der gewählten Woche, auch bereits vergangene Tage. Es wird nicht aus einer Vorratsliste abgezogen.
 - Die generierte Liste erlaubt nur Abhaken, keine freie Bearbeitung von Text, Menge oder Reihenfolge. Zusätzliche Einträge entstehen nur über **Fehlt** im Kochmodus; sie gehören zur Einkaufswoche, in der sie angelegt wurden. Weitere Haushaltsartikel in einer separaten Einkaufsliste führen.
 - Abschnittsüberschriften wie „Für die Soße:“ erscheinen nicht auf der Liste.

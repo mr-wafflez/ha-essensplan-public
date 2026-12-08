@@ -1,11 +1,11 @@
-/* Essensplan 0.21.0 – bundled with the integration; no CDN or build step. */
-import {esc, offsetDay, monday} from './card/util.mjs?v=0.21.0';
-import {CARD_STYLES} from './card/styles.mjs?v=0.21.0';
-import {planMethods} from './card/plan.mjs?v=0.21.0';
-import {recipesMethods} from './card/recipes.mjs?v=0.21.0';
-import {nutritionMethods} from './card/nutrition.mjs?v=0.21.0';
-import {shoppingMethods} from './card/shopping.mjs?v=0.21.0';
-import {cookMethods} from './card/cook.mjs?v=0.21.0';
+/* Essensplan 0.22.0 – bundled with the integration; no CDN or build step. */
+import {esc, offsetDay, monday} from './card/util.mjs?v=0.22.0';
+import {CARD_STYLES} from './card/styles.mjs?v=0.22.0';
+import {planMethods} from './card/plan.mjs?v=0.22.0';
+import {recipesMethods} from './card/recipes.mjs?v=0.22.0';
+import {nutritionMethods} from './card/nutrition.mjs?v=0.22.0';
+import {shoppingMethods} from './card/shopping.mjs?v=0.22.0';
+import {cookMethods} from './card/cook.mjs?v=0.22.0';
 
 class EssensplanCard extends HTMLElement {
   constructor() {
@@ -237,6 +237,10 @@ class EssensplanCard extends HTMLElement {
     root.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>this.editor(el.dataset.edit));
     root.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>{if(window.confirm('Dieses Rezept löschen?'))this.change('delete_recipe',{id:el.dataset.delete});});
     root.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>this.change('complete',{uid:el.dataset.check,completed:el.checked}));
+    root.querySelectorAll('[data-shopping-shift]').forEach(el=>el.onclick=()=>{
+      const week=this.data.shopping_week||monday(this.data.today);
+      this.change('shopping_week',{date:offsetDay(week,Number(el.dataset.shoppingShift))});
+    });
     root.querySelectorAll('[data-act]').forEach(el=>el.onclick=async()=>{
       switch(el.dataset.act) {
         case 'reload': await this.load(); break;

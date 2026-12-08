@@ -226,8 +226,14 @@ def validate_prepared_meals(plan):
                 raise ValueError('Der Kochtag hat nicht genug freie vorbereitete Portionen. Passe die Kochmenge an.')
 
 
+def shopping_week(state, today):
+    """The chosen shopping week until it has passed; then the current week."""
+    chosen, current = state.get('shopping_week') or '', monday(today)
+    return chosen if chosen >= current else current
+
+
 def shopping(state, today, week=None):
-    week = week or state['shopping_week'] or monday(today)
+    week = week or shopping_week(state, today)
     totals = {}
     unspecified = {}
     with localcontext() as context:
@@ -413,8 +419,6 @@ def mutate(state, operation, payload, today, meals_per_day=1):
             target[leftover_slot] = {'recipe_id': rid, 'servings': str(servings),
                                      'prepared_from': {'date': stamp, 'slot': slot}}
         validate_prepared_meals(result['plan'])
-        # Editing a week automatically makes it the shopping week.
-        result['shopping_week'] = monday(meal['prepared_from']['date'] if meal and 'prepared_from' in meal else stamp)
     elif operation == 'mark_cooked':
         stamp, slot = payload['date'], payload['slot']
         day(stamp)
@@ -448,7 +452,7 @@ def mutate(state, operation, payload, today, meals_per_day=1):
         extra_id, label = payload.get('id'), text(payload.get('text'))
         if not isinstance(extra_id, str) or not re.fullmatch(r'[0-9a-f]{32}', extra_id):
             raise ValueError('Ungültige Kennung')
-        week = result['shopping_week'] or monday(today)
+        week = shopping_week(result, today)
         # Old weeks are gone from the list anyway; keep the stored list short.
         result['extras'] = [e for e in result['extras'] if e['week'] >= monday((day(today) - timedelta(days=56)).isoformat())
                             and e['id'] != extra_id]
@@ -499,7 +503,7 @@ def mutate(state, operation, payload, today, meals_per_day=1):
         raise ValueError('Unbekannte Aktion')
     # UIDs are week-specific. Keep checks of every planned week, so planning
     # ahead (which switches the shopping week) cannot erase this week's checks.
-    weeks = {result['shopping_week'] or monday(today): {}}
+    weeks = {shopping_week(result, today): {}}
     for stamp, meals in result['plan'].items():
         weeks.setdefault(monday(stamp), {})[stamp] = meals
     current_ids = {i['uid'] for week, plan in weeks.items()
