@@ -81,6 +81,10 @@ async def verify(component):
         # Categories come from Home Assistant; automatic tags are computed, not stored.
         assert 'Nudeln' in snapshot['categories'] and snapshot['auto_tags'] == {rid: ['vegetarisch']}, snapshot['auto_tags']
         assert 'tags' not in snapshot['recipes'][rid]
+        # Nutrition and tags are computed once per stored state; the to-do list and sync read only the shopping list.
+        computed = planner._computed()
+        assert planner._computed() is computed and planner.shopping_state() == {
+            'shopping': snapshot['shopping'], 'revision': snapshot['revision']}
 
         # The ingredient list comes on request, with the revision it belongs to.
         [got] = await call(2, {'type': 'essensplan/ingredients'})
@@ -98,6 +102,7 @@ async def verify(component):
         assert got['success'], got
         events = [m for m in results(3) if m.get('type') == 'event']
         assert events and events[-1]['event']['revision'] == before + 1, events
+        assert planner._computed() is not computed
         assert len(planner.listeners) == 1
         connection.async_handle_close()
         assert not planner.listeners

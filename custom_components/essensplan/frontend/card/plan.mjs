@@ -1,5 +1,5 @@
 /* Today, week plan, slot actions and recipe detail. Mixed into the card class. */
-import {esc, offsetDay, monday, labelDate, pretty, ingredientListHTML, stepListHTML, scaleStepText, isIngredientSection} from './util.mjs?v=0.22.0';
+import {asset, esc, offsetDay, monday, labelDate, pretty, ingredientListHTML, stepListHTML, scaleStepText, isIngredientSection} from './util.mjs';
 
 export const planMethods = {
   todayHTML() {
@@ -157,7 +157,7 @@ export const planMethods = {
     else if (meal.cook_servings) notes.push(`${pretty(Number(meal.cook_servings))} Portionen ${meal.cooked?'gekocht':'zum Kochen geplant'}`);
     if (spare > 0) notes.push(`${pretty(spare)} Portionen noch nicht verplant`);
     const check = meal.cooked ? 'Gekocht · Rückgängig' : 'Als gekocht markieren';
-    return `<div class="slot filled${meal.cooked?' cooked':''}"><button type="button" class="slot-main" data-slot-open="${stamp}" data-slot="${slot}" aria-label="${esc(label)}: ${esc(recipe.name)}. Tippen zum Ändern"><img class="thumb" alt="" loading="lazy" src="${esc(recipe.image || '/essensplan_static/recipe-placeholder.svg')}"><span class="slot-text">${title}<strong>${esc(recipe.name)}</strong><small>${esc(notes.join(' · '))}</small></span></button>${
+    return `<div class="slot filled${meal.cooked?' cooked':''}"><button type="button" class="slot-main" data-slot-open="${stamp}" data-slot="${slot}" aria-label="${esc(label)}: ${esc(recipe.name)}. Tippen zum Ändern"><img class="thumb" alt="" loading="lazy" src="${esc(recipe.image || asset('recipe-placeholder.svg'))}"><span class="slot-text">${title}<strong>${esc(recipe.name)}</strong><small>${esc(notes.join(' · '))}</small></span></button>${
       !meal.prepared_from && stamp <= this.data.today ? `<button type="button" class="slot-check" data-cooked="${stamp}" data-slot="${slot}" aria-pressed="${Boolean(meal.cooked)}" aria-label="${check}" title="${check}">✓</button>` : ''}</div>`;
   },
   openSlotDialog(date, slot, trigger) {

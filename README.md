@@ -456,6 +456,8 @@ Alle angemeldeten HA-Nutzer können diese gemeinsame Haushaltssammlung über die
 
 Die Karte lädt Daten über die angemeldete HA-WebSocket-Verbindung. Home Assistant meldet jede Änderung und den Tageswechsel an alle geöffneten Karten, die dann neu laden; ein Abruf alle zehn Minuten dient nur als Rückfall. Die umfangreiche Zutatenliste des Nährwertmoduls wird erst geladen, wenn ein Nährwert-Dialog geöffnet wird. Während der Rezeptbearbeitung wird der ungespeicherte Text nicht durch Hintergrundabrufe ersetzt; ein inzwischen geänderter Datenstand verhindert das Überschreiben beim Speichern. Dann abbrechen, Daten neu öffnen und Änderungen übernehmen.
 
+Die Dateien der Karte liegen unter einer Adresse mit der Versionsnummer (`/essensplan_static/<Version>/…`). Nach einem Update lädt der Browser so alle Teile neu, statt alte aus dem Zwischenspeicher mit neuen zu mischen. Eine vorhandene Dashboard-Ressource der Karte stellt die Integration beim Start selbst auf die neue Adresse um.
+
 ## Grenzen und nächste sinnvolle Erweiterungen
 
 Noch nicht enthalten: benannte Frühstück-/Mittag-/Abendplätze, Drag & Drop, Import von Rezept-Webseiten, Vorratsverwaltung, automatische Synonym-Erkennung und individuelle Nutzerrechte. Im Zubereitungstext werden nur Mengen mit Einheit (g, kg, ml, l, EL, TL, Becher, Dose, Prise) umgerechnet, nicht Stückzahlen wie „2 Eier“.

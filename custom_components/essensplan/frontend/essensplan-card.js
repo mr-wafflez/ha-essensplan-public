@@ -1,11 +1,11 @@
-/* Essensplan 0.22.0 – bundled with the integration; no CDN or build step. */
-import {esc, offsetDay, monday} from './card/util.mjs?v=0.22.0';
-import {CARD_STYLES} from './card/styles.mjs?v=0.22.0';
-import {planMethods} from './card/plan.mjs?v=0.22.0';
-import {recipesMethods} from './card/recipes.mjs?v=0.22.0';
-import {nutritionMethods} from './card/nutrition.mjs?v=0.22.0';
-import {shoppingMethods} from './card/shopping.mjs?v=0.22.0';
-import {cookMethods} from './card/cook.mjs?v=0.22.0';
+/* Essensplan – bundled with the integration; no CDN or build step. */
+import {esc, offsetDay, monday} from './card/util.mjs';
+import {CARD_STYLES} from './card/styles.mjs';
+import {planMethods} from './card/plan.mjs';
+import {recipesMethods} from './card/recipes.mjs';
+import {nutritionMethods} from './card/nutrition.mjs';
+import {shoppingMethods} from './card/shopping.mjs';
+import {cookMethods} from './card/cook.mjs';
 
 class EssensplanCard extends HTMLElement {
   constructor() {
@@ -35,9 +35,15 @@ class EssensplanCard extends HTMLElement {
     // Warm kitchen look by default, light or dark like the HA theme; `design: ha` keeps the HA theme colors.
     this.dataset.design = this.config?.design === 'ha' ? 'ha' : 'warm';
     this.toggleAttribute('data-dark', Boolean(hass.themes?.darkMode));
-    const sensor = Object.values(hass.states).find(s => s.attributes.essensplan === true);
-    const token = sensor?.last_updated;
-    if (!this.data || token !== this._token) { this._token = token; this.load(); }
+    if (!this.data) this.load();
+    else if (!this._unsubscribe) {
+      // Fallback without the push subscription: reload when the "Essensplan Heute" sensor changes.
+      if (!hass.states[this._sensorId]?.attributes.essensplan) {
+        this._sensorId = Object.keys(hass.states).find(id => hass.states[id].attributes.essensplan === true);
+      }
+      const token = hass.states[this._sensorId]?.last_updated;
+      if (token !== this._token) { this._token = token; this.load(); }
+    }
     this.subscribe();
   }
   connectedCallback() {
@@ -135,10 +141,7 @@ class EssensplanCard extends HTMLElement {
       this._mode = mode; this._selectedDate = stamp; this._selectedSlot = slot; this.render();
     }
   }
-  mealsFor(stamp) {
-    const meals = this.data.plan[stamp];
-    return Array.isArray(meals) ? meals : meals ? [meals] : [];
-  }
+  mealsFor(stamp) { return this.data.plan[stamp] || []; }
   slotCount(stamp) { return Math.max(this.data.meals_per_day || 1, this.mealsFor(stamp).length); }
   recipeFor(stamp, slot = 0) {
     const meal = Number.isInteger(slot) && slot >= 0 ? this.mealsFor(stamp)[slot] : null;

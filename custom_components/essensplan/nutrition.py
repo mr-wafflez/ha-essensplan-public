@@ -80,6 +80,34 @@ def key(value):
         'NFKD', value.casefold()).encode('ascii', 'ignore').decode()))
 
 
+def parse_decimal(value, minimum, maximum, invalid, out_of_range=None):
+    """A finite number in [minimum, maximum]; accepts a decimal comma. Raises ValueError with the given texts."""
+    try:
+        result = Decimal(str(value).replace(',', '.'))
+    except (InvalidOperation, ValueError):
+        raise ValueError(invalid) from None
+    if not result.is_finite() or not minimum <= result <= maximum:
+        raise ValueError(out_of_range or invalid)
+    return result
+
+
+# Section headings such as "Für die Soße:" group ingredients and steps. They are not steps,
+# are not bought and carry no nutrition. The card uses the same rules (util.mjs).
+def is_heading(text):
+    return str(text or '').strip().endswith(':')
+
+
+def is_section(text):
+    """A step line that heads a section: short, one line, ending with a colon."""
+    text = str(text or '').strip()
+    return is_heading(text) and '\n' not in text and 1 < len(text) <= 60
+
+
+def is_ingredient_section(item):
+    """An ingredient row without amount whose name ends with a colon."""
+    return item.get('quantity') is None and is_heading(item.get('name'))
+
+
 @cache
 def catalog():
     path = Path(__file__).with_name('bls-4.0.json.gz')
@@ -195,13 +223,8 @@ def candidates(query, recipes, ingredients=None):
 
 
 def decimal_value(value, minimum, maximum):
-    try:
-        result = Decimal(str(value).replace(',', '.'))
-    except InvalidOperation:
-        raise ValueError('Ungültiger Nährwert oder ungültiges Gewicht') from None
-    if not result.is_finite() or not minimum <= result <= maximum:
-        raise ValueError('Nährwert oder Gewicht außerhalb des erlaubten Bereichs')
-    return str(result)
+    return str(parse_decimal(value, minimum, maximum, 'Ungültiger Nährwert oder ungültiges Gewicht',
+                             'Nährwert oder Gewicht außerhalb des erlaubten Bereichs'))
 
 
 def barcode(value):
@@ -293,8 +316,8 @@ def default_weights(name):
 
 
 def ignored_by_default(name):
-    if name.strip().endswith(':'):
-        return True  # section heading such as "Für die Soße:"
+    if is_heading(name):
+        return True
     words = key(_NOISE.sub(' ', name)).split()
     if not words:
         return False

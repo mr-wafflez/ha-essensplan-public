@@ -1,9 +1,9 @@
 /* Recipe cards, recipe dialogs, images, screenshot import and the editor. Mixed into the card class. */
-import {esc, offsetDay, monday, labelDate, pretty, prepareRecipeImage, ingredientListHTML, stepListHTML} from './util.mjs?v=0.22.0';
+import {asset, esc, offsetDay, monday, labelDate, pretty, prepareRecipeImage, ingredientListHTML, stepListHTML} from './util.mjs';
 
 export const recipesMethods = {
   recipeImage(r) {
-    const fallback = '/essensplan_static/recipe-placeholder.svg';
+    const fallback = asset('recipe-placeholder.svg');
     return `<img data-recipe-image src="${esc(r.image || fallback)}" alt="" loading="lazy" decoding="async">`;
   },
   recipeTags(r) {
@@ -221,7 +221,7 @@ export const recipesMethods = {
   },
   bindRecipeImages(root) {
     root.querySelectorAll('[data-recipe-image]').forEach(img=>{
-      const fallback=()=>{img.onerror=null;img.src='/essensplan_static/recipe-placeholder.svg';};
+      const fallback=()=>{img.onerror=null;img.src=asset('recipe-placeholder.svg');};
       img.onerror=fallback;
       if(img.complete && !img.naturalWidth) fallback();
     });
@@ -402,7 +402,7 @@ export const recipesMethods = {
         choose.disabled=true;
         status.textContent='Screenshots werden lokal gelesen …';
         try {
-          ocr=await import('/essensplan_static/recipe-ocr.mjs?v=0.22.0');
+          ocr=await import(asset('recipe-ocr.mjs'));
           const result=await ocr.recognizeRecipe(selected,(page,progress)=>{
             if (active()) status.textContent=`Bild ${page} von ${selected.length} wird lokal gelesen … ${progress} %`;
           },controller.signal);

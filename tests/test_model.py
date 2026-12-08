@@ -297,6 +297,29 @@ class ModelTests(unittest.TestCase):
         self.change('set_meal',{'date':TODAY,'recipe_id':None})
         self.assertNotIn(uid,self.state['completed'])
 
+    def test_checks_of_past_weeks_are_dropped_and_later_weeks_kept(self):
+        a=self.add();self.plan(a)
+        uid=model.shopping(self.state,TODAY)[0]['uid']
+        self.change('complete',{'uid':uid,'completed':True})
+        later_week='2026-10-26'
+        self.change('shopping_week',{'date':later_week});self.plan(a,date=later_week)
+        later=model.shopping(self.state,TODAY)[0]['uid']
+        self.change('complete',{'uid':later,'completed':True})
+        self.assertEqual(set(self.state['completed']),{uid,later})
+        # A week later the first week is over: its check goes, the later one stays.
+        self.state=model.mutate(self.state,'favorite',{'id':a,'favorite':True},'2026-10-22')
+        self.assertEqual(self.state['completed'],[later])
+
+    def test_unknown_operation_and_optional_fields(self):
+        with self.assertRaisesRegex(ValueError,'Unbekannte Aktion'):
+            self.change('reboot',{})
+        record={'note':'alt'}
+        model.set_optional(record,'note','');model.set_optional(record,'rating',4)
+        self.assertEqual(record,{'rating':4})
+        self.assertIsNone(model.validate_minutes(None))
+        for bad in (0,1441,'20',2.5,True):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):model.validate_minutes(bad)
+
     def test_delete_guard_and_atomic_input(self):
         a=self.add();self.plan(a)
         original=repr(self.state)

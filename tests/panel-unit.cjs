@@ -3,7 +3,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const source=fs.readFileSync(path.join(__dirname,'../custom_components/essensplan/frontend/essensplan-panel.js'),'utf8').replace(/^import .*;$/m,'');
+const source=fs.readFileSync(path.join(__dirname,'../custom_components/essensplan/frontend/essensplan-panel.js'),'utf8').replace(/^import .*;$/m,'')
+  .replace(/import\.meta\.url/g,"'http://localhost/essensplan_static/essensplan-panel.js'");
 
 function panelFixture() {
   let Panel,card;
@@ -11,7 +12,7 @@ function panelFixture() {
   const root={querySelector:s=>s==='main'?main:menu};
   const sandbox={HTMLElement:class{attachShadow(){this.shadowRoot=root;}},
     document:{createElement(name){assert.equal(name,'essensplan-card');card={setConfig(config){this.config=config;}};return card;}},
-    customElements:{get:()=>false,define:(_name,klass)=>{Panel=klass;}}};
+    customElements:{get:()=>false,define:(_name,klass)=>{Panel=klass;}},URL};
   vm.runInNewContext(source,sandbox);
   return {panel:new Panel(),get card(){return card;},menu,main};
 }

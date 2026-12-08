@@ -9,8 +9,10 @@ testweise zu parken; was fertig ist, kommt hierher.
 - Änderungen laufen über einen Pull Request auf `main`. Beim Merge legt der Workflow
   automatisch das Release `v<Version>` an, sofern es für die Version in
   `custom_components/essensplan/manifest.json` noch keines gibt. Für eine neue Version
-  die Versionsnummer überall anheben (Manifest, `const.py` und alle `?v=`-Angaben im
-  Frontend; `tests/test_frontend.py` prüft das).
+  die Versionsnummer im Manifest und in `const.py` anheben. Das Frontend wird unter
+  `/essensplan_static/<Version>/` ausgeliefert und lädt alles relativ dazu; im Frontend
+  steht deshalb keine Versionsnummer und kein absoluter `/essensplan_static`-Pfad
+  (`tests/test_frontend.py` prüft beides).
 - Bei jeder Änderung an Funktionen, Bedienung, Installation oder Verhalten die
   `README.md` und den `CHANGELOG.md` im selben Commit aktualisieren. Dabei die README auf
   veraltete Stellen prüfen (Versionsnummern, Dateinamen, entfernte oder umbenannte

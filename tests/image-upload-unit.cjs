@@ -10,7 +10,7 @@ function setup({width=4000,height=3000,decodeFails=false}={}) {
   const context={fillRect(){},drawImage(){}};
   const sandbox={HTMLElement:class{},customElements:{get:()=>false,define:(_name,k)=>{Klass=k;}},
     window:{customCards:[]},Intl,Date,Blob,FormData,
-    URL:{createObjectURL:()=> 'blob:test',revokeObjectURL:url=>revoked.push(url)},
+    URL:Object.assign(class extends URL {},{createObjectURL:()=> 'blob:test',revokeObjectURL:url=>revoked.push(url)}),
     Image:class{naturalWidth=width;naturalHeight=height;set src(_value){queueMicrotask(()=>decodeFails?this.onerror():this.onload());}},
     document:{createElement(){canvas={getContext:()=>context,toBlob(callback,type,quality){request={type,quality};callback(new Blob(['jpeg'],{type}));}};return canvas;}}};
   vm.runInNewContext(require('./card-source.cjs').cardSource(),sandbox);

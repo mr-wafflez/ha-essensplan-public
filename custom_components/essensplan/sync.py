@@ -15,6 +15,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_SYNC_ENABLED, CONF_SYNC_TARGET, DOMAIN
+from .listeners import Listeners
 from .sync_engine import SyncEngine, SyncError
 
 _LOGGER = logging.getLogger(__name__)
@@ -73,7 +74,7 @@ class TodoClient:
             {'entity_id': self.target, **data}, blocking=True)
 
 
-class ShoppingSync:
+class ShoppingSync(Listeners):
     def __init__(self, hass, entry, planner):
         self.hass, self.entry, self.planner = hass, entry, planner
         self.target = entry.options.get(CONF_SYNC_TARGET)
@@ -90,15 +91,6 @@ class ShoppingSync:
         self._timer = None
         self._task = None
         self._stopped = False
-
-    def subscribe(self, listener):
-        self.listeners.add(listener)
-        return lambda: self.listeners.discard(listener)
-
-    @callback
-    def _notify(self):
-        for listener in tuple(self.listeners):
-            listener()
 
     async def start(self):
         if not self.enabled or not self.target:
@@ -117,12 +109,12 @@ class ShoppingSync:
                 data['targets'][self.target] = state
                 await self.store.async_save(data)
                 self.data = data
-            self.engine = SyncEngine(self.planner.snapshot, complete,
+            self.engine = SyncEngine(self.planner.shopping_state, complete,
                 TodoClient(self.hass, self.target, self.entry.entry_id), save,
                 self.data['targets'].get(self.target))
         except (OSError, ValueError, HomeAssistantError, SyncError):
             self.state, self.error = 'error', 'invalid_journal'
-            self._notify()
+            self.notify()
             return
         self._unsubscribers.extend([
             self.planner.subscribe(self.request),
@@ -149,7 +141,7 @@ class ShoppingSync:
 
     async def run(self):
         self.state = 'syncing'
-        self._notify()
+        self.notify()
         try:
             async with asyncio.timeout(45):
                 await self.engine.run()
@@ -161,7 +153,7 @@ class ShoppingSync:
         else:
             self.state, self.error = 'idle', None
             self.last_success = dt_util.utcnow().isoformat()
-        self._notify()
+        self.notify()
 
     async def sync_now(self, retry_unconfirmed=False):
         if not self.enabled:

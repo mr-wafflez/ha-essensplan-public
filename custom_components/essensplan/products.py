@@ -12,10 +12,14 @@ from .nutrition import FIELDS, LIMITS, barcode, decimal_value
 API = 'https://world.openfoodfacts.org/api/v3.6/product/'
 # Writes go to production, or to the test server, which needs HTTP basic auth off/off.
 WRITE_HOSTS = {False: 'https://world.openfoodfacts.org', True: 'https://world.openfoodfacts.net'}
-USER_AGENT = 'Essensplan/{} (https://github.com/mr-wafflez/ha-essensplan-public)'
+USER_AGENT = f'Essensplan/{VERSION} (https://github.com/mr-wafflez/ha-essensplan-public)'
 MAX_IMAGE = 4 * 1024 * 1024
 SEARCH = 'https://search.openfoodfacts.org/search'
 SEARCH_FIELDS = ('energy-kcal_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g')
+# Open Food Facts names and units of the four values, in the order of FIELDS.
+NUTRIENTS = (('energy-kcal', 'kcal'), ('proteins', 'g'), ('carbohydrates', 'g'), ('fat', 'g'))
+CACHE_SIZE = 256
+CACHE_SECONDS = 3600
 
 
 def rounded(value):
@@ -60,8 +64,7 @@ def normalize_product(payload, code):
     nutrients = nutrition.get('nutrients') or {}
     values = {}
     try:
-        for field, label, unit, limit in zip(FIELDS, ('energy-kcal', 'proteins', 'carbohydrates', 'fat'),
-                                             ('kcal', 'g', 'g', 'g'), LIMITS):
+        for field, (label, unit), limit in zip(FIELDS, NUTRIENTS, LIMITS):
             nutrient = nutrients[label]
             if nutrient.get('unit') != unit:
                 raise ValueError
@@ -115,20 +118,34 @@ class ProductLookup:
     def can_contribute(self):
         return bool(self.account)
 
-    async def _request(self, method, url, **kwargs):
+    async def _request(self, method, url, *, timeout=20, login=False,
+                       unavailable='Open Food Facts ist gerade nicht verfügbar. Versuche es später noch einmal.',
+                       unreachable='Open Food Facts ist gerade nicht erreichbar. Versuche es später noch einmal.',
+                       **kwargs):
+        """JSON answer, or None for 404. Every failure becomes a ValueError with a text for the user."""
         try:
-            async with self.session.request(method, url, auth=self.auth, timeout=20, allow_redirects=False,
-                                            headers={'User-Agent': USER_AGENT.format(VERSION)}, **kwargs) as response:
-                if response.status in (401, 403):
+            async with self.session.request(method, url, timeout=timeout, allow_redirects=False,
+                                            headers={'User-Agent': USER_AGENT}, **kwargs) as response:
+                if login and response.status in (401, 403):
                     raise ValueError('Open Food Facts hat die Anmeldung abgelehnt. Prüfe Benutzername und Passwort '
                                      'in den Optionen der Integration.')
                 if response.status == 404:
                     return None
                 if response.status != 200:
-                    raise ValueError('Open Food Facts ist gerade nicht verfügbar. Versuche es später noch einmal.')
+                    raise ValueError(unavailable)
                 return await response.json(content_type=None)
         except (asyncio.TimeoutError, ClientError):
-            raise ValueError('Open Food Facts ist gerade nicht erreichbar. Versuche es später noch einmal.') from None
+            raise ValueError(unreachable) from None
+
+    def _cached(self, key):
+        cached = self.cache.get(key)
+        return cached[1] if cached and cached[0] > monotonic() else None
+
+    def _remember(self, key, value):
+        if len(self.cache) >= CACHE_SIZE:
+            self.cache.pop(next(iter(self.cache)))
+        self.cache[key] = (monotonic() + CACHE_SECONDS, value)
+        return value
 
     async def contribute(self, raw):
         """Add a missing product or its missing nutrition facts. Existing values are never replaced."""
@@ -136,7 +153,7 @@ class ProductLookup:
             raise ValueError('Trage zuerst ein Open-Food-Facts-Konto in den Optionen der Integration ein.')
         data = contribution_fields(raw)
         code = data['barcode']
-        found = await self._request('GET', f'{self.host}/api/v3.6/product/{code}',
+        found = await self._request('GET', f'{self.host}/api/v3.6/product/{code}', auth=self.auth, login=True,
                                     params={'fields': 'product_name,brands,quantity,nutrition,nutrition_data_per'})
         existing = (found or {}).get('product') or {}
         try:
@@ -156,8 +173,7 @@ class ProductLookup:
                 'app_name': 'Essensplan', 'app_version': VERSION,
                 'comment': 'Nährwerte von der Packung, eingetragen mit Essensplan für Home Assistant',
                 'nutrition_data_per': '100g', 'add_countries': 'Deutschland'}
-        for field, nutrient, unit in zip(FIELDS, ('energy-kcal', 'proteins', 'carbohydrates', 'fat'),
-                                         ('kcal', 'g', 'g', 'g')):
+        for field, (nutrient, unit) in zip(FIELDS, NUTRIENTS):
             form[f'nutriment_{nutrient}'] = data['values'][field]
             form[f'nutriment_{nutrient}_unit'] = unit
         # Only fill gaps: an existing name or quantity stays, brands are added, not replaced.
@@ -167,7 +183,7 @@ class ProductLookup:
             form['quantity'] = data['quantity']
         if data['brand']:
             form['add_brands'] = data['brand']
-        answer = await self._request('POST', f'{self.host}/cgi/product_jqm2.pl', data=form)
+        answer = await self._request('POST', f'{self.host}/cgi/product_jqm2.pl', auth=self.auth, login=True, data=form)
         if not answer or answer.get('status') != 1:
             raise ValueError('Open Food Facts hat die Werte nicht gespeichert: '
                              + str((answer or {}).get('status_verbose') or 'unbekannter Fehler'))
@@ -180,7 +196,8 @@ class ProductLookup:
             upload.add_field('imgupload_nutrition_de', data['image'], filename='naehrwerte.jpg',
                              content_type='image/jpeg')
             try:
-                result = await self._request('POST', f'{self.host}/cgi/product_image_upload.pl', data=upload)
+                result = await self._request('POST', f'{self.host}/cgi/product_image_upload.pl', auth=self.auth,
+                                             login=True, data=upload)
                 photo = bool(result) and result.get('status') == 'status ok'
             except ValueError:
                 photo = False
@@ -195,27 +212,18 @@ class ProductLookup:
         query = ' '.join(query.split()) if isinstance(query, str) else ''
         if not 2 <= len(query) <= 100 or '"' in query or ':' in query:
             raise ValueError('Gib 2 bis 100 Zeichen ohne Anführungszeichen oder Doppelpunkt ein.')
-        cached = self.cache.get(('search', query.casefold()))
-        if cached and cached[0] > monotonic():
-            return cached[1]
-        try:
-            async with self.session.get(
-                SEARCH,
-                params={'q': f'{query} countries_tags:"en:germany"', 'page_size': '50',
-                        'fields': 'code,product_name,brands,quantity,nutriments'},
-                headers={'User-Agent': f'Essensplan/{VERSION} (https://github.com/mr-wafflez/ha-essensplan-public)'},
-                timeout=10, allow_redirects=False,
-            ) as response:
-                if response.status != 200:
-                    raise ValueError('Die Produktsuche von Open Food Facts ist gerade nicht verfügbar.')
-                data = await response.json()
-        except (asyncio.TimeoutError, ClientError):
-            raise ValueError('Open Food Facts ist gerade nicht erreichbar. BLS-Suche und eigene Werte gehen weiterhin.') from None
-        result = search_hits(data if isinstance(data, dict) else {})
-        if len(self.cache) >= 256:
-            self.cache.pop(next(iter(self.cache)))
-        self.cache[('search', query.casefold())] = (monotonic() + 3600, result)
-        return result
+        key = ('search', query.casefold())
+        if (cached := self._cached(key)) is not None:
+            return cached
+        data = await self._request(
+            'GET', SEARCH, timeout=10,
+            params={'q': f'{query} countries_tags:"en:germany"', 'page_size': '50',
+                    'fields': 'code,product_name,brands,quantity,nutriments'},
+            unavailable='Die Produktsuche von Open Food Facts ist gerade nicht verfügbar.',
+            unreachable='Open Food Facts ist gerade nicht erreichbar. BLS-Suche und eigene Werte gehen weiterhin.')
+        if data is None:
+            raise ValueError('Die Produktsuche von Open Food Facts ist gerade nicht verfügbar.')
+        return self._remember(key, search_hits(data if isinstance(data, dict) else {}))
 
     async def find(self, value, state):
         code = barcode(value)
@@ -225,25 +233,12 @@ class ProductLookup:
         for entry in stored:
             if entry.get('product', {}).get('barcode') == code:
                 return {'values': entry['values'], 'product': entry['product']}
-        cached = self.cache.get(code)
-        if cached and cached[0] > monotonic():
-            return cached[1]
-        try:
-            async with self.session.get(
-                API + code,
-                params={'fields': 'product_name,brands,nutrition,nutrition_data_per'},
-                headers={'User-Agent': f'Essensplan/{VERSION} (https://github.com/mr-wafflez/ha-essensplan-public)'},
-                timeout=8, allow_redirects=False,
-            ) as response:
-                if response.status == 404:
-                    raise ValueError('Kein Produkt zu diesem Barcode gefunden.')
-                if response.status != 200:
-                    raise ValueError('Open Food Facts ist gerade nicht verfügbar. Eigene Werte sind weiterhin möglich.')
-                data = await response.json()
-        except (asyncio.TimeoutError, ClientError):
-            raise ValueError('Open Food Facts ist gerade nicht erreichbar. Eigene Werte sind weiterhin möglich.') from None
-        result = normalize_product(data, code)
-        if len(self.cache) >= 256:
-            self.cache.pop(next(iter(self.cache)))
-        self.cache[code] = (monotonic() + 3600, result)
-        return result
+        if (cached := self._cached(code)) is not None:
+            return cached
+        data = await self._request(
+            'GET', API + code, timeout=8, params={'fields': 'product_name,brands,nutrition,nutrition_data_per'},
+            unavailable='Open Food Facts ist gerade nicht verfügbar. Eigene Werte sind weiterhin möglich.',
+            unreachable='Open Food Facts ist gerade nicht erreichbar. Eigene Werte sind weiterhin möglich.')
+        if data is None:
+            raise ValueError('Kein Produkt zu diesem Barcode gefunden.')
+        return self._remember(code, normalize_product(data, code))

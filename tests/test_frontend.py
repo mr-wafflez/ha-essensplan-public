@@ -91,8 +91,10 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
     async def test_new_install_serves_complete_bundle_and_ready_sidebar(self):
         await self.module.async_setup_frontend_entry(self.hass)
         self.assertEqual(self.hass.modules, {self.module.CARD_URL})
-        path = self.hass.http.async_register_static_paths.call_args.args[0][0]
-        self.assertEqual(path.url_path, '/essensplan_static')
+        paths = self.hass.http.async_register_static_paths.call_args.args[0]
+        self.assertEqual([p.url_path for p in paths], [f'/essensplan_static/{self.module.VERSION}', '/essensplan_static'])
+        self.assertEqual(self.module.CARD_URL, f'/essensplan_static/{self.module.VERSION}/essensplan-card.js')
+        path = paths[0]
         self.assertTrue((Path(path.path) / 'essensplan-card.js').is_file())
         self.assertTrue((Path(path.path) / 'essensplan-panel.js').is_file())
         panel = self.hass.data['frontend_panels']['essensplan']
@@ -113,6 +115,14 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.resources.items[1], {'id': 'meal', 'url': self.module.CARD_URL, 'type': 'module'})
         self.assertEqual(board.async_load.return_value, config)
         self.panel.async_register_panel.assert_not_awaited()
+
+    async def test_resources_of_older_releases_move_to_the_versioned_path(self):
+        for old in ('/essensplan_static/essensplan-card.js?v=0.22.0', '/essensplan_static/0.21.0/essensplan-card.js'):
+            self.resources.items = [{'id': 'meal', 'url': old, 'type': 'module'}]
+            await self.module._async_migrate_resources(self.resources)
+            self.assertEqual(self.resources.items, [{'id': 'meal', 'url': self.module.CARD_URL, 'type': 'module'}])
+        for foreign in ('/essensplan_static/a/b/essensplan-card.js', '/hacsfiles/essensplan-card.js'):
+            self.assertFalse(self.module._owns_resource(foreign))
 
     async def test_only_owned_duplicates_are_removed(self):
         external = {'id': 'external', 'url': 'https://example.com/local/essensplan-card.js', 'type': 'module'}
@@ -178,21 +188,22 @@ class FrontendTests(unittest.IsolatedAsyncioTestCase):
     def test_release_assets_share_the_manifest_version(self):
         version = json.loads((COMPONENT / 'manifest.json').read_text())['version']
         self.assertEqual(version, self.module.VERSION)
-        panel = (COMPONENT / 'frontend' / 'essensplan-panel.js').read_text()
-        self.assertIn(f"import './essensplan-card.js?v={version}'", panel)
-        # Every module and asset URL carries the same version, so a browser never mixes
-        # cached parts of an older release with a newer one.
+        # The version lives only in the manifest and const.py; the card is served under a
+        # versioned path, and every module and asset is loaded relative to it.
         import re
         frontend = COMPONENT / 'frontend'
-        sources = [frontend / 'essensplan-card.js', frontend / 'essensplan-panel.js',
+        sources = [frontend / 'essensplan-card.js', frontend / 'essensplan-panel.js', frontend / 'recipe-ocr.mjs',
                    frontend / 'barcode' / 'scanner.mjs', *sorted((frontend / 'card').glob('*.mjs'))]
-        found = {(path.name, v) for path in sources for v in re.findall(r'\?v=(\d+\.\d+\.\d+)', path.read_text())}
-        self.assertTrue(found)
-        self.assertEqual({v for _, v in found}, {version}, sorted(found))
+        for path in sources:
+            text = path.read_text()
+            self.assertNotRegex(text, r'\?v=\d', path.name)
+            self.assertNotIn("'/essensplan_static", text, path.name)
+            self.assertNotIn('"/essensplan_static', text, path.name)
         card = (frontend / 'essensplan-card.js').read_text()
         for module in sorted((frontend / 'card').glob('*.mjs')):
             if module.name != 'util.mjs':
-                self.assertIn(f"./card/{module.name}?v={version}", card)
+                self.assertIn(f"from './card/{module.name}';", card)
+        self.assertIn("import './essensplan-card.js';", (frontend / 'essensplan-panel.js').read_text())
 
 
 if __name__ == '__main__':

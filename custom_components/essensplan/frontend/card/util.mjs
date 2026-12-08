@@ -1,4 +1,6 @@
 /* Shared helpers of the Essensplan card. */
+// Files of the integration, under the same versioned path as this module.
+export const asset = name => new URL(`../${name}`, import.meta.url).href;
 export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const localDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 export function offsetDay(stamp, n) { const d = new Date(`${stamp}T12:00:00`); d.setDate(d.getDate()+n); return localDate(d); }
@@ -46,7 +48,7 @@ export async function prepareRecipeImage(file, maxMB = 20) {
   } finally { URL.revokeObjectURL(source); }
 }
 
-// "Für die Soße:" — a short line ending with a colon heads a section (same rule as cooking.is_section).
+// "Für die Soße:" — a short line ending with a colon heads a section (same rules as nutrition.is_section and is_ingredient_section).
 export const isSection = text => { const t = String(text || '').trim(); return t.endsWith(':') && !t.includes('\n') && t.length > 1 && t.length <= 60; };
 export const isIngredientSection = i => i.quantity == null && String(i.name || '').trim().endsWith(':');
 

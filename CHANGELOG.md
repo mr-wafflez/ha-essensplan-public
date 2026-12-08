@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.22.1
+
+Aufgeräumt und schneller, ohne sichtbare Änderung in der Bedienung:
+
+- **Weniger Rechenarbeit in Home Assistant:** Der Abgleich mit einer externen Einkaufsliste, die Einkaufslisten-Entität und der Sensor „Essensplan Heute“ berechnen nur noch, was sie brauchen, statt bei jedem Aufruf alle Nährwerte und Tags. Nährwerte und automatische Tags werden einmal pro Datenstand berechnet.
+- Häkchen vergangener Einkaufswochen werden nicht mehr bei jeder Änderung mitgeprüft; sie werden ohnehin nicht mehr angezeigt. Häkchen der aktuellen und späterer Wochen bleiben wie bisher.
+- Die Karte lädt nach einer Änderung nur noch einmal neu.
+- Die Dateien der Karte liegen unter einer Adresse mit Versionsnummer; nach einem Update kommen alle Teile garantiert aus derselben Version. Bestehende Dashboard-Ressourcen werden automatisch umgestellt.
+- Intern: Änderungen am Datenbestand sind je eine eigene Funktion, doppelte Prüfungen (Zahlen, Abschnittsüberschriften, Zubereitungsdauer) und die Anfragen an Open Food Facts sind zusammengefasst.
+
 ## 0.22.0
 
 - **Einkaufswoche springt nicht mehr um:** Einplanen ändert die Woche der Einkaufsliste nicht mehr, auch nicht in einer synchronisierten Liste wie Apple Erinnerungen. Die Woche wählst du mit den neuen Pfeilen in der Einkaufsliste. Eine gewählte Woche bleibt, bis sie vorbei ist; danach zeigt die Liste von selbst die aktuelle Woche.

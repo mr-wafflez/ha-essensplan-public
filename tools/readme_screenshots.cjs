@@ -26,7 +26,7 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
     body: `<!doctype html><html lang="de"><head><style>${theme}</style></head><body><main></main></body></html>`}));
   await page.route(url => url.origin !== 'http://essensplan.test', route => route.abort());
   await page.route('http://essensplan.test/essensplan_static/**', route => {
-    const name = new URL(route.request().url()).pathname.slice('/essensplan_static/'.length);
+    const name = new URL(route.request().url()).pathname.replace(/^\/essensplan_static\/(?:9\.9\.9\/)?/, '');  // versioned like HA; recipe images may use the plain path
     if (!/^(essensplan-card\.js|card\/[a-z]+\.mjs|recipe-ocr\.mjs|recipe-placeholder\.svg|kitchen-background\.svg|ocr\/[a-z0-9.-]+)$/.test(name)) {
       return route.fulfill({status: 404, body: ''});
     }
@@ -38,7 +38,7 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
   await page.evaluate(() => customElements.define('ha-card', class extends HTMLElement {
     connectedCallback() { this.style.display = 'block'; }
   }));
-  await page.addScriptTag({url: 'http://essensplan.test/essensplan_static/essensplan-card.js', type: 'module'});
+  await page.addScriptTag({url: 'http://essensplan.test/essensplan_static/9.9.9/essensplan-card.js', type: 'module'});
   await page.waitForFunction(() => customElements.get('essensplan-card'));
   await page.evaluate(fixture => {
     window.state = fixture.state;
