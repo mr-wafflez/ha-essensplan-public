@@ -1,5 +1,5 @@
 /* Recipe cards, recipe dialogs, images, screenshot import and the editor. Mixed into the card class. */
-import {asset, esc, offsetDay, monday, labelDate, pretty, prepareRecipeImage, ingredientListHTML, stepListHTML} from './util.mjs';
+import {asset, esc, offsetDay, monday, labelDate, pretty, prepareRecipeImage, ingredientListHTML, stepListHTML, unitOptions} from './util.mjs';
 
 export const recipesMethods = {
   recipeImage(r) {
@@ -78,15 +78,10 @@ export const recipesMethods = {
   openRecipeDialog(id, trigger, schedule = false, editMeal, openLeftover = false) {
     const r = this.data.recipes[id];
     if (!r || this._saving) return;
-    const root = this.shadowRoot;
-    const dialog = document.createElement('dialog');
-    dialog.setAttribute('aria-labelledby', 'recipe-dialog-title');
     const revision = this.data.revision;
-    const previous = root.querySelector('dialog');
-    if (previous) previous.remove();
     const existing=editMeal ? this.mealsFor(editMeal.date)[editMeal.slot] : null;
     const current=existing && existing.recipe_id===id ? existing : null;
-    dialog.innerHTML = schedule ? `<h2 id="recipe-dialog-title">${esc(r.name)} ${current?'ändern':'einplanen'}</h2><form>
+    const dialog = this.makeDialog({labelledBy: 'recipe-dialog-title', trigger, html: schedule ? `<h2 id="recipe-dialog-title">${esc(r.name)} ${current?'ändern':'einplanen'}</h2><form>
       <label for="plan-date">Datum</label><input required type="date" id="plan-date" value="${esc(editMeal?.date || this.data.today)}" ${editMeal?'readonly':''}>
       <label for="plan-slot">Platz im Tagesplan</label><select id="plan-slot" ${editMeal?'disabled':''}></select>
       <label for="plan-servings">Portionen an diesem Platz</label><input required type="number" min="0.1" max="100" step="0.1" id="plan-servings" value="${esc(current?.servings || r.servings)}">
@@ -106,13 +101,10 @@ export const recipesMethods = {
       ${r.note?`<p class="cook-note">📝 <b>Notiz:</b> ${esc(r.note)}</p>`:''}
       <h3>Zutaten</h3>${ingredientListHTML(r.ingredients, i=>i.quantity == null ? esc(i.name) : `${pretty(Number(i.quantity))} ${esc(i.unit)} ${esc(i.name)}`, '')}
       <h3>Zubereitung</h3>${r.steps.length ? '' : '<p>Keine Zubereitung eingetragen.</p>'}${stepListHTML(r.steps)}
-      <div class="actions"><button class="primary" data-plan>Einplanen</button>${this.data.modules?.nutrition && r.ingredients.length?'<button data-amounts-detail>Mengen &amp; Nährwerte</button>':''}<button data-close>Schließen</button></div>`;
-    root.append(dialog);
-    dialog.addEventListener('close',()=>{dialog.remove();if(trigger?.isConnected) trigger.focus();});
-    dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+      <div class="actions"><button class="primary" data-plan>Einplanen</button>${this.data.modules?.nutrition && r.ingredients.length?'<button data-amounts-detail>Mengen &amp; Nährwerte</button>':''}<button data-close>Schließen</button></div>`});
     this.bindRecipeImages(dialog);
     if (!schedule) {
-      dialog.querySelector('[data-plan]').onclick=()=>{dialog.remove();this.openQuickSchedule(id,trigger);};
+      dialog.querySelector('[data-plan]').onclick=()=>dialog.handOver(()=>this.openQuickSchedule(id,trigger));
       const amounts=dialog.querySelector('[data-amounts-detail]');
       if (amounts) amounts.onclick=()=>this.openAmounts(id,trigger);
     } else {
@@ -299,7 +291,6 @@ export const recipesMethods = {
     const saveButton=form.querySelector('[type=submit]');
     const ingredients=field('ingredients');
     const addIngredient=field('add-ingredient');
-    const units=[['','Ohne Einheit'],['g','g'],['kg','kg'],['ml','ml'],['l','l'],['stück','Stück'],['el','EL'],['tl','TL'],['prise','Prise'],['bund','Bund'],['dose','Dose']];
     const appendIngredient=(item={}, focus=false)=>{
       if (ingredients.childElementCount >= 100) return;
       const row=document.createElement('div');
@@ -307,7 +298,7 @@ export const recipesMethods = {
       const currentUnit=item.unit === 'stk' ? 'stück' : item.unit || '';
       row.innerHTML=`<label class="ingredient-name">Zutat<input data-name maxlength="200" placeholder="z. B. Paprika" value="${esc(item.name ?? '')}"></label>
         <label>Menge<input data-quantity inputmode="decimal" placeholder="z. B. 2" value="${esc(item.quantity ?? '')}"></label>
-        <label>Einheit<select data-unit>${units.map(([value,label])=>`<option value="${value}"${value===currentUnit?' selected':''}>${label}</option>`).join('')}</select></label>
+        <label>Einheit<select data-unit>${unitOptions(currentUnit)}</select></label>
         <button type="button" data-remove aria-label="Zutat entfernen" title="Zutat entfernen">×</button>`;
       const name=row.querySelector('[data-name]');
       row.querySelector('[data-remove]').onclick=()=>{

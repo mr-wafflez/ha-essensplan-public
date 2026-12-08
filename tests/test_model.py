@@ -555,3 +555,12 @@ class ModelTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+
+class FrontendUnitTests(unittest.TestCase):
+    def test_frontend_offers_the_units_the_model_knows(self):
+        import re
+        util = (component / 'frontend/card/util.mjs').read_text()
+        units = re.search(r"export const UNITS = \{(.*?)\};", util).group(1)
+        keys = set(re.findall(r"(?:^|,)\s*'?([^':,\s]*)'?\s*:", units))
+        self.assertEqual(keys, set(model.UNITS) - {'stk'})

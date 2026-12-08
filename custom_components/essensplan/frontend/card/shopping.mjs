@@ -1,5 +1,5 @@
 /* Shopping list view and amounts for unmeasured ingredients. Mixed into the card class. */
-import {esc, offsetDay, monday, labelDate} from './util.mjs';
+import {esc, offsetDay, monday, labelDate, unitOptions} from './util.mjs';
 
 export const shoppingMethods = {
   shoppingHTML() {
@@ -12,15 +12,11 @@ export const shoppingMethods = {
   shoppingAmount(key, trigger) {
     const item=this.data.shopping.find(i=>i.amount_key===key);
     if (!item || this._saving) return;
-    const revision=this.data.revision, dialog=document.createElement('dialog');
-    dialog.setAttribute('aria-labelledby','amount-title');
-    dialog.innerHTML=`<h2 id="amount-title">${esc(item.ingredient)}</h2><form><p class="hint">Nur für diese Einkaufswoche. Leer lassen setzt die Menge zurück.</p>
+    const revision=this.data.revision;
+    const dialog=this.makeDialog({labelledBy:'amount-title',trigger,replace:null,html:`<h2 id="amount-title">${esc(item.ingredient)}</h2><form><p class="hint">Nur für diese Einkaufswoche. Leer lassen setzt die Menge zurück.</p>
       <label>Menge<input id="shopping-quantity" inputmode="decimal" value="${esc(item.amount?.quantity ?? '')}"></label>
-      <label>Einheit<select id="shopping-unit">${['','g','kg','ml','l','stück','el','tl','prise','bund','dose'].map(u=>`<option value="${u}" ${u===item.amount?.unit?'selected':''}>${u||'Ohne Einheit'}</option>`).join('')}</select></label>
-      <p role="alert"></p><div class="actions"><button class="primary" type="submit">Speichern</button><button type="button" data-close>Abbrechen</button></div></form>`;
-    this.shadowRoot.append(dialog);
-    dialog.onclose=()=>{dialog.remove();trigger?.focus();};
-    dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+      <label>Einheit<select id="shopping-unit">${unitOptions(item.amount?.unit)}</select></label>
+      <p role="alert"></p><div class="actions"><button class="primary" type="submit">Speichern</button><button type="button" data-close>Abbrechen</button></div></form>`});
     dialog.querySelector('form').onsubmit=async event=>{
       event.preventDefault();
       if (await this.change('shopping_amount',{key,quantity:dialog.querySelector('#shopping-quantity').value.trim(),
