@@ -226,8 +226,8 @@ def validate_prepared_meals(plan):
                 raise ValueError('Der Kochtag hat nicht genug freie vorbereitete Portionen. Passe die Kochmenge an.')
 
 
-def shopping(state, today):
-    week = state['shopping_week'] or monday(today)
+def shopping(state, today, week=None):
+    week = week or state['shopping_week'] or monday(today)
     totals = {}
     unspecified = {}
     with localcontext() as context:
@@ -497,7 +497,13 @@ def mutate(state, operation, payload, today, meals_per_day=1):
         result['completed'] = sorted(completed)
     else:
         raise ValueError('Unbekannte Aktion')
-    current_ids = {i['uid'] for i in shopping(result, today)}
+    # UIDs are week-specific. Keep checks of every planned week, so planning
+    # ahead (which switches the shopping week) cannot erase this week's checks.
+    weeks = {result['shopping_week'] or monday(today): {}}
+    for stamp, meals in result['plan'].items():
+        weeks.setdefault(monday(stamp), {})[stamp] = meals
+    current_ids = {i['uid'] for week, plan in weeks.items()
+                   for i in shopping({**result, 'plan': plan}, today, week)}
     result['completed'] = [uid for uid in result['completed'] if uid in current_ids]
     result['revision'] += 1
     return result

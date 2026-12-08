@@ -262,6 +262,23 @@ class ModelTests(unittest.TestCase):
         self.assertFalse(model.shopping(self.state,TODAY)[0]['completed'])
         self.assertEqual(model.monday('2027-01-01'),'2026-12-28')
 
+    def test_planning_another_week_keeps_checks_of_the_current_week(self):
+        a=self.add();self.plan(a)
+        uid=model.shopping(self.state,TODAY)[0]['uid']
+        self.change('complete',{'uid':uid,'completed':True})
+        self.plan(a,date='2026-10-19')
+        self.change('shopping_week',{'date':TODAY})
+        self.assertTrue(model.shopping(self.state,TODAY)[0]['completed'])
+        self.assertIn(uid,self.state['completed'])
+
+    def test_checks_of_a_week_without_meals_are_dropped(self):
+        a=self.add();self.plan(a)
+        uid=model.shopping(self.state,TODAY)[0]['uid']
+        self.change('complete',{'uid':uid,'completed':True})
+        self.plan(a,date='2026-10-19')
+        self.change('set_meal',{'date':TODAY,'recipe_id':None})
+        self.assertNotIn(uid,self.state['completed'])
+
     def test_delete_guard_and_atomic_input(self):
         a=self.add();self.plan(a)
         original=repr(self.state)

@@ -1,5 +1,5 @@
 /* Today, week plan, slot actions and recipe detail. Mixed into the card class. */
-import {esc, offsetDay, labelDate, pretty, ingredientListHTML, stepListHTML, scaleStepText, isIngredientSection} from './util.mjs?v=0.20.1';
+import {esc, offsetDay, monday, labelDate, pretty, ingredientListHTML, stepListHTML, scaleStepText, isIngredientSection} from './util.mjs?v=0.21.0';
 
 export const planMethods = {
   todayHTML() {
@@ -23,6 +23,8 @@ export const planMethods = {
     }
     return Number(spare.toFixed(3));
   },
+  // Tap 1 chose the slot; tap 2 on a recipe plans it with the recipe's own portions.
+  // Portions and meal prep stay one tap away in the slot sheet.
   openRecipePicker(date,slot,trigger,replace=false) {
     const revision=this.data.revision;
     const recent=new Map();
@@ -31,14 +33,17 @@ export const planMethods = {
     }
     const dialog=document.createElement('dialog');
     dialog.setAttribute('aria-labelledby','picker-title');
-    dialog.innerHTML=`<h2 id="picker-title">Rezept auswählen</h2><p>${esc(labelDate(date))} · Gericht ${slot+1}</p>
-      <label>Rezepte oder Zutaten suchen<input type="search" autofocus></label>
+    // No autofocus on the search: on phones it would open the keyboard over the recipes.
+    dialog.innerHTML=`<h2 id="picker-title" tabindex="-1" autofocus>Rezept auswählen</h2><p>${esc(labelDate(date))} · Gericht ${slot+1}</p>
+      <label>Rezepte oder Zutaten suchen<input type="search"></label>
       <label>Rezeptauswahl<select><option value="">Alle Rezepte</option><option value="favorites">Favoriten</option>
       <option value="recent">Zuletzt gekocht</option>${(()=>{const options=this.tagFilterOptions();
         const group=(label,items)=>items.length?`<optgroup label="${label}">${items.map(o=>`<option value="${esc(o.key)}">${esc(o.label)} (${o.count})</option>`).join('')}</optgroup>`:'';
         return group('Kategorie',options.filter(o=>o.category))+group('Tags',options.filter(o=>!o.category));})()}</select></label>
-      <div class="picker-list" aria-live="polite"></div><button type="button" data-close>Abbrechen</button>`;
+      <p role="alert" id="dialog-error"></p>
+      <div class="picker-list picker-grid" aria-live="polite"></div><button type="button" data-close>Abbrechen</button>`;
     const search=dialog.querySelector('input'), filter=dialog.querySelector('select'), list=dialog.querySelector('.picker-list');
+    const error=dialog.querySelector('#dialog-error');
     const recipes=Object.values(this.data.recipes);
     const update=()=>{
       const words=search.value.toLocaleLowerCase('de').trim().split(/\s+/);
@@ -47,24 +52,80 @@ export const planMethods = {
         (filter.value!=='recent'||recent.has(r.id)) && (!tagged||this.recipeFilterKeys(r).has(filter.value)) &&
         words.every(word=>{const {category,tags,auto}=this.recipeTags(r);
           return [r.name,category,...tags,...auto,...r.ingredients.map(i=>i.name)].join(' ').toLocaleLowerCase('de').includes(word);}));
-      matches.sort((a,b)=>(filter.value==='recent'?recent.get(b.id).localeCompare(recent.get(a.id)):0)||a.name.localeCompare(b.name,'de'));
-      list.innerHTML=matches.length?matches.map(r=>`<button type="button" data-pick="${esc(r.id)}">${esc(r.name)}</button>`).join(''):
+      matches.sort((a,b)=>(filter.value==='recent'?recent.get(b.id).localeCompare(recent.get(a.id)):Number(Boolean(b.favorite))-Number(Boolean(a.favorite)))||a.name.localeCompare(b.name,'de'));
+      list.innerHTML=matches.length?matches.map(r=>`<button type="button" class="pick" data-pick="${esc(r.id)}">${this.recipeImage(r)}<span>${r.favorite?'★ ':''}${esc(r.name)}</span></button>`).join(''):
         '<p>Keine passenden Rezepte.</p>';
+      this.bindRecipeImages(list);
     };
     search.oninput=filter.onchange=update;
     list.onclick=event=>{
       const id=event.target.closest('[data-pick]')?.dataset.pick;
       if (!id) return;
       if (this.data.revision!==revision || (!replace && this.mealsFor(date)[slot])) {
-        list.textContent='Der Platz wurde geändert. Öffne die Rezeptwahl erneut.';
+        error.textContent='Der Platz wurde geändert. Öffne die Rezeptwahl erneut.';
         return;
       }
-      this.openRecipeDialog(id,trigger,true,{date,slot});
+      const r=this.data.recipes[id];
+      this.planDirectly(dialog,{date,slot,recipe_id:id,servings:r.servings},r,revision);
     };
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-    dialog.addEventListener('close',()=>{dialog.remove();trigger.focus();});
+    dialog.addEventListener('close',()=>{dialog.remove();trigger?.focus();});
+    this.shadowRoot.querySelector('dialog')?.remove();
     this.shadowRoot.append(dialog);
     update();
+    dialog.showModal();
+    if (window.matchMedia?.('(pointer: fine)').matches) search.focus();
+  },
+  async planDirectly(dialog, payload, recipe, revision) {
+    const error=dialog.querySelector('#dialog-error');
+    dialog.querySelectorAll('button').forEach(b=>b.disabled=true);
+    this._notice='';
+    if (await this.change('set_meal',payload,revision)) {
+      this.week=monday(payload.date);
+      this._notice=`${recipe.name} wurde für ${labelDate(payload.date)} eingeplant.`;
+      dialog.remove();
+      this.render();
+      this.shadowRoot.querySelector('[role=status]')?.focus();
+    } else if (dialog.isConnected) {
+      error.textContent=this._error;
+      dialog.querySelectorAll('button').forEach(b=>b.disabled=false);
+    }
+  },
+  firstFreeSlot(stamp) {
+    const meals=this.mealsFor(stamp);
+    for (let i=0;i<this.slotCount(stamp);i++) if (!meals[i]) return i;
+    return -1;
+  },
+  // From a recipe: tap 1 opened this sheet; tap 2 on a day uses its first free slot.
+  openQuickSchedule(id, trigger) {
+    const r=this.data.recipes[id];
+    if (!r || this._saving) return;
+    const revision=this.data.revision;
+    const days=Array.from({length:14},(_,i)=>offsetDay(this.data.today,i));
+    const short=stamp=>new Date(`${stamp}T12:00:00`).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
+    const dialog=document.createElement('dialog');
+    dialog.setAttribute('aria-labelledby','quick-title');
+    dialog.innerHTML=`<h2 id="quick-title">${esc(r.name)} einplanen</h2>
+      <p class="muted">Tag antippen: ${esc(pretty(Number(r.servings)))} Portionen am nächsten freien Platz.</p><p role="alert" id="dialog-error"></p>
+      <div class="quick-days">${days.map((stamp,i)=>{
+        const free=this.firstFreeSlot(stamp), names=this.mealsFor(stamp).filter(Boolean).map(m=>this.data.recipes[m.recipe_id]?.name || '?');
+        return `<button type="button" class="quick-day" data-quick-day="${stamp}"${free<0?' disabled':''}><strong>${esc(i===0?'Heute':i===1?'Morgen':short(stamp))}</strong><small>${free<0?'Voll · ':''}${esc(names.join(' · ') || 'frei')}</small></button>`;
+      }).join('')}</div>
+      <div class="actions"><button type="button" data-more-options>Mehr Optionen: Datum, Portionen, Mealprep …</button><button type="button" data-close>Abbrechen</button></div>`;
+    dialog.querySelectorAll('[data-quick-day]').forEach(el=>el.onclick=()=>{
+      const stamp=el.dataset.quickDay, slot=this.firstFreeSlot(stamp);
+      if (this.data.revision!==revision || slot<0) {
+        dialog.querySelector('#dialog-error').textContent='Der Plan wurde geändert. Öffne die Auswahl erneut.';
+        return;
+      }
+      this.planDirectly(dialog,{date:stamp,slot,recipe_id:id,servings:r.servings},r,revision);
+    });
+    // Hand over without the close handler stealing the next dialog's focus.
+    dialog.querySelector('[data-more-options]').onclick=()=>{dialog.remove();this.openRecipeDialog(id,trigger,true);};
+    dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+    dialog.addEventListener('close',()=>{dialog.remove();if(trigger?.isConnected) trigger.focus();});
+    this.shadowRoot.querySelector('dialog')?.remove();
+    this.shadowRoot.append(dialog);
     dialog.showModal();
   },
   weekHTML() {

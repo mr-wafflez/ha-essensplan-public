@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.21.0
+
+- **Einplanen mit zwei Tipps:** Freien Platz antippen, dann das Rezept. Das Formular mit Datum, Platz und Portionen entfällt; geplant wird mit den Grundportionen des Rezepts. Portionen und Mealprep bleiben über einen Tipp auf das Gericht erreichbar.
+- Die Rezeptwahl zeigt Bildkacheln mit Favoriten zuerst. Auf dem Handy öffnet sich die Tastatur erst beim Tippen ins Suchfeld.
+- Aus der Rezeptliste: Kalendersymbol, dann einen der nächsten 14 Tage antippen. Der nächste freie Platz wird verwendet; das volle Formular liegt unter **Mehr Optionen**.
+- **Behoben:** Das Einplanen einer anderen Woche löschte die Häkchen der aktuellen Einkaufswoche. Häkchen bleiben jetzt für jede Woche mit geplanten Gerichten erhalten.
+
 ## 0.20.1
 
 - Assist: „Wie viel … brauche ich?“ sagt bei einer Zutat ohne Mengenangabe jetzt „Für … steht im Rezept keine Menge.“ statt nur den Namen.

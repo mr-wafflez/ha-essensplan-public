@@ -169,14 +169,20 @@ deutsche Sprachdaten aus tessdata_fast 4.1.0. Engine, Sprachdaten und
 Lizenztexte liegen im Integrationspaket. Es gibt keinen Upload des Screenshots
 und keine externe Verbindung zur Auswertung.
 
-Unter **Rezepte** öffnet das Buchsymbol die Rezeptdetails. Über das Kalendersymbol
-oder **Einplanen** im Detaildialog wählst du Datum, Platz und Portionen. Ist ein
-Platz belegt, muss das Ersetzen bestätigt werden. Die Einkaufsliste wird wie bei
-Änderungen im Wochenplan aktualisiert.
+Einplanen braucht zwei Tipps:
 
-Im Wochenplan öffnet ein Tipp auf einen freien Platz die Suche direkt dort. Auch die leere Tageskachel öffnet sie.
-Die Auswahl lässt sich auf Favoriten, **Zuletzt gekocht**, eine Kategorie oder einen Tag einschränken.
-Datum und Platz bleiben beim anschließenden Einplanen vorbelegt.
+- **Im Wochenplan:** freien Platz antippen, dann das Rezept. Die Rezepte erscheinen
+  als Bildkacheln, Favoriten zuerst. Auch die leere Tageskachel öffnet diese Auswahl.
+- **Aus den Rezepten:** Kalendersymbol oder **Einplanen** im Detaildialog, dann einen
+  der nächsten 14 Tage. Das Gericht landet am nächsten freien Platz; volle Tage sind
+  ausgegraut.
+
+Geplant wird mit den Grundportionen des Rezepts. Portionen und Mealprep änderst du
+danach mit einem Tipp auf das Gericht, oder vorher über **Mehr Optionen** (Datum, Platz,
+Portionen, Mealprep, Ersetzen eines belegten Platzes). Die Auswahl lässt sich auf
+Favoriten, **Zuletzt gekocht**, eine Kategorie oder einen Tag einschränken; auf dem
+Handy öffnet sich die Tastatur erst, wenn du ins Suchfeld tippst. Die Einkaufsliste
+wird wie bei Änderungen im Wochenplan aktualisiert.
 
 Am Kochplatz stehen die noch unverplanten Portionen und **Reste einplanen**.
 Mit **Als gekocht markieren** bestätigst du ab dem Kochtag die Zubereitung.
@@ -284,7 +290,7 @@ Jeder Platz im Wochenplan ist eine eigene Kachel mit Gericht, Portionen und Stat
 
 Wenn du die Anzahl verringerst, bleiben zusätzlich belegte Plätze sichtbar, bearbeitbar und in der Einkaufsliste enthalten, bis du sie ausdrücklich leerst. Änderungen gelten sofort, es gibt keine ungespeicherten Entwürfe mehr. Wurde der Plan zwischenzeitlich anderswo geändert, meldet der geöffnete Dialog das; öffne ihn dann erneut.
 
-Für **Mealprep** wähle beim Einplanen oder tippe im Wochenplan auf das Gericht und
+Für **Mealprep** wähle beim Einplanen **Mehr Optionen** oder tippe im Wochenplan auf das Gericht und
 wähle **Portionen und Mealprep ändern**. Beispiel: Für Montag 2 Portionen am Platz und **Insgesamt kochen: 6**
 eintragen. **Reste einplanen** zeigt die übrigen 4 Portionen. Wähle im selben
 Dialog Mittwoch und einen freien Platz, dann speichere beide Termine gemeinsam.
@@ -380,7 +386,7 @@ ohne diese Pfade wechseln weiterhin innerhalb der Karte. Bestehende
 
 1. Öffne „Rezepte“ und drücke „+ Rezept“.
 2. Trage Name und Grundportionen ein. Zutaten, Zubereitung, Dauer und Bild kannst du sofort oder später ergänzen.
-3. Speichere das Rezept. Unter „Woche“ einen freien Platz antippen, ein Rezept wählen und die Portionen bestätigen. Die Anzahl der Plätze ist in den Integrationseinstellungen wählbar.
+3. Speichere das Rezept. Unter „Woche“ einen freien Platz antippen und das Rezept antippen – fertig. Die Anzahl der Plätze ist in den Integrationseinstellungen wählbar.
 4. Die Einkaufsliste wird bei jeder Änderung automatisch auf die bearbeitete Woche gestellt und neu berechnet. Die Listenüberschrift zeigt den Zeitraum. Wochenweise Blättern allein verändert sie nicht.
 5. Ein Gericht antippen und „Aus dem Plan entfernen“ wählen entfernt nur das Gericht dieses Platzes.
 6. Tageskachel antippen: Zutaten und Zubereitung, mit Zurück-Button. Ist heute noch nichts geplant, öffnet sie die Rezeptauswahl. Gedrückt halten: Wochenplan.
