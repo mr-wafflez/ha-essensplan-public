@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.24.0
+
+- **Vorschläge für die Woche:** Im Wochenplan füllt **✨ Vorschläge für freie Plätze** die freien Plätze ab heute. Länger nicht gekochte Gerichte und Favoriten kommen zuerst, unter der Woche eher schnelle. Jeden Vorschlag kannst du abwählen oder tauschen; eingeplant wird in einem Schritt.
+- **Rückgängig statt Rückfrage:** Ein Gericht aus dem Plan entfernen und ein Rezept löschen geht sofort. Danach steht unten 10 Sekunden lang **Rückgängig** bereit, ebenso nach dem Einplanen von Vorschlägen.
+- **Schlankere Rezeptkarten:** Die Karten zeigen nur noch Bild, Name, Dauer und Tags. **Bearbeiten** und **Mengen & Nährwerte** sind in den Rezeptdetails, die der Name oder das Buchsymbol öffnet. **Rezept löschen** gibt es nur noch im Editor.
+- **Rezeptwahl:** Chips für **★ Favoriten**, **⏱ bis 30 Min.** und **🌱 vegetarisch**, Sortierung nach Favoriten, **Lange nicht gekocht**, **Zuletzt gekocht** oder A–Z. Jede Kachel zeigt Dauer und wann zuletzt gekocht. Die Auswahl bleibt bis zum Neuladen.
+
 ## 0.23.0
 
 Die Karte ist intern einfacher aufgebaut; die Bedienung bleibt gleich:

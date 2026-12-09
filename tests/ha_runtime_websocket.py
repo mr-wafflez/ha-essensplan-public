@@ -119,6 +119,19 @@ async def verify(component):
                                'payload': {'items': [{'id': rid, 'category': 'Suppe & Eintopf', 'tags': ['Winter']}]}})
         assert got['success'] and got['result']['recipes'][rid]['tags'] == ['Winter'], got
 
+        # Planning several meals is one change that can be undone once, until anything else changes.
+        today = planner.today()
+        [got] = await call(9, {'type': 'essensplan/change', 'operation': 'plan_meals', 'revision': planner.state['revision'],
+                               'payload': {'items': [{'date': today, 'slot': 0, 'recipe_id': rid, 'servings': '2'}]}})
+        assert got['success'] and got['result']['plan'][today][0]['recipe_id'] == rid, got
+        [got] = await call(10, {'type': 'essensplan/change', 'operation': 'undo', 'revision': planner.state['revision'], 'payload': {}})
+        assert got['success'] and today not in got['result']['plan'], got
+        assert got['result']['recipes'][rid]['tags'] == ['Winter'] and planner.state['revision'] == got['result']['revision']
+        [got] = await call(11, {'type': 'essensplan/change', 'operation': 'undo', 'revision': planner.state['revision'], 'payload': {}})
+        assert not got['success'] and 'rückgängig' in got['error']['message'], got
+        stored = await planner.store.async_load()
+        assert today not in stored['plan'] and stored['revision'] == planner.state['revision'], stored['revision']
+
         # With the module off, the ingredient list is refused instead of computed.
         planner.nutrition_enabled = False
         connection = open_connection()
@@ -126,7 +139,7 @@ async def verify(component):
         assert not got['success'] and got['error']['code'] == 'not_enabled', got
         await hass.async_stop(force=True)
     print('PASS: real HA WebSocket connection, compact snapshot, ingredient list on request, '
-          'categories and tags, change events to subscribers, unsubscribe on close, contribution needs consent and account, '
+          'categories and tags, plan several meals and undo once, change events to subscribers, unsubscribe on close, contribution needs consent and account, '
           'disabled module refused')
 
 

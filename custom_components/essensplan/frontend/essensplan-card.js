@@ -31,11 +31,9 @@ const CLICK_ACTIONS = {
   },
   cook(el) { this.openCookMode(el); },
   recipe(el,id) { this.openRecipeDialog(id,el); },
-  amounts(el,id) { this.openAmounts(id,el); },
+  'recipe-open'(el,id) { this.openRecipeDialog(id,el); },
   ingredients(el) { this.openIngredients(el); },
   schedule(el,id) { this.openQuickSchedule(id,el); },
-  edit(el,id) { this.editor(id); },
-  delete(el,id) { if (window.confirm('Dieses Rezept löschen?')) this.change('delete_recipe',{id}); },
   'shopping-shift'(el,days) {
     const week=this.data.shopping_week||monday(this.data.today);
     this.change('shopping_week',{date:offsetDay(week,Number(days))});
@@ -46,6 +44,10 @@ const CLICK_ACTIONS = {
       case 'week': this.navigate('week'); break;
       case 'new': this.editor(); break;
       case 'this-week': this.week=monday(this.data.today); this.render(); break;
+      case 'suggest': this.openSuggestions(el); break;
+      case 'undo':
+        if (await this.change('undo',{})) { this._undoOffer=null; this._notice='Rückgängig gemacht.'; this.render(); this.shadowRoot.querySelector('[role=status]')?.focus(); }
+        break;
       case 'shopping-week': if (await this.change('shopping_week',{date:this.week})) this.navigate('shopping'); break;
     }
   },
@@ -116,7 +118,7 @@ class EssensplanCard extends HTMLElement {
     this.cookSubscribe();
   }
   disconnectedCallback() {
-    clearInterval(this._interval); clearTimeout(this._hold);
+    clearInterval(this._interval); clearTimeout(this._hold); clearTimeout(this._undoTimer);
     const unsubscribe=this._unsubscribe; this._unsubscribe=null;
     Promise.resolve().then(()=>unsubscribe?.()).catch(()=>{});
     this.cookUnsubscribe();
@@ -240,9 +242,24 @@ class EssensplanCard extends HTMLElement {
     const active = d && mode === 'detail' ? this.backMode() : mode;
     const nav = d ? `<nav aria-label="Essensplan">${TABS.map(([key,icon,label])=>
       `<button type="button" data-mode="${key}"${active===key?' aria-current="page"':''}><span class="ico" aria-hidden="true">${icon}</span><span>${label}</span></button>`).join('')}</nav>` : '';
-    this.shadowRoot.innerHTML = `<style>${CARD_STYLES}</style><ha-card>${nav}<div id="error" role="alert">${esc(this._error)}</div>${this._notice?`<p role="status" tabindex="-1">${esc(this._notice)}</p>`:''}${d?this.cookBannerHTML():''}${body}</ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${CARD_STYLES}</style><ha-card>${nav}<div id="error" role="alert">${esc(this._error)}</div>${this._notice?`<p role="status" tabindex="-1">${esc(this._notice)}</p>`:''}${d?this.cookBannerHTML():''}${body}${this.undoHTML()}</ha-card>`;
     this.bind();
     this.autoCook(mode);
+  }
+  // After removing or deleting: a short notice that can undo it, instead of asking first.
+  offerUndo(text) {
+    this._undoOffer={text, revision:this.data.revision};
+    clearTimeout(this._undoTimer);
+    this._undoTimer=setTimeout(()=>{this._undoOffer=null; this.shadowRoot.querySelector('.undo-toast')?.remove();},10000);
+    const card=this.shadowRoot.querySelector('ha-card');
+    card?.querySelector('.undo-toast')?.remove();
+    card?.insertAdjacentHTML('beforeend',this.undoHTML());
+  }
+  undoHTML() {
+    const offer=this._undoOffer;
+    // Any later change, here or on another device, ends the offer.
+    if (!offer || offer.revision!==this.data?.revision) return '';
+    return `<div class="undo-toast" role="status"><span>${esc(offer.text)}</span><button type="button" data-act="undo">Rückgängig</button></div>`;
   }
   onClick(event) {
     // One delegated listener for the buttons of the rendered view; dialogs handle their own clicks.

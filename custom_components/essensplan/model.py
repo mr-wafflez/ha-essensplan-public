@@ -440,6 +440,22 @@ def _set_meal(state, payload, today, meals_per_day):
     validate_prepared_meals(state['plan'])
 
 
+def _plan_meals(state, payload, today, meals_per_day):
+    """Several meals at once, e.g. accepted suggestions; only free places, all or nothing."""
+    items = payload.get('items')
+    if not isinstance(items, list) or not 1 <= len(items) <= 50:
+        raise ValueError('Ungültige Vorschläge')
+    for item in items:
+        if not isinstance(item, dict) or item.get('recipe_id') is None:
+            raise ValueError('Ungültige Vorschläge')
+        meals = state['plan'].get(item.get('date'), [])
+        slot = item.get('slot', 0)
+        if type(slot) is int and 0 <= slot < len(meals) and meals[slot] is not None:
+            raise ValueError('Ein Platz ist inzwischen belegt. Bitte die Vorschläge neu öffnen.')
+        _set_meal(state, {k: item[k] for k in ('date', 'slot', 'recipe_id', 'servings') if k in item},
+                  today, meals_per_day)
+
+
 def _mark_cooked(state, payload, today, meals_per_day):
     stamp, slot = payload['date'], payload['slot']
     meals = state['plan'].get(stamp, [])
@@ -529,7 +545,10 @@ OPERATIONS = {
     'shopping_amount': _shopping_amount, 'mark_cooked': _mark_cooked, 'set_nutrition': _set_nutrition,
     'set_ingredients': _set_ingredients, 'save_amounts': _save_amounts, 'set_tags': _set_tags,
     'add_extra': _add_extra, 'remove_extra': _remove_extra, 'recipe_feedback': _recipe_feedback,
+    'plan_meals': _plan_meals,
 }
+# The last of these can be undone once, as long as nothing else changed in between.
+UNDOABLE_OPERATIONS = {'set_meal', 'plan_meals', 'delete_recipe'}
 NUTRITION_OPERATIONS = {'set_nutrition', 'set_ingredients', 'save_amounts'}
 
 

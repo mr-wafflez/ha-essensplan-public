@@ -87,6 +87,13 @@ const assert = require('node:assert/strict');
   if(cmd.type==='essensplan/nutrition_search') return cmd.queries.map(()=>[{code:'A1',name:'Hähnchen Brust, roh'}]);
   if(cmd.type==='essensplan/change'){
    if(cmd.revision!==state.revision)throw Error('Revisionskonflikt');
+   const before=structuredClone(state);
+   if(cmd.operation==='undo'){
+    if(!window.undoState||window.undoState[0]!==state.revision)throw Error('Das lässt sich nicht mehr rückgängig machen.');
+    for(const key of Object.keys(state)) delete state[key];
+    Object.assign(state,structuredClone(window.undoState[1]),{revision:before.revision});
+   }
+   if(cmd.operation==='delete_recipe'){delete state.recipes[cmd.payload.id];}
    if(cmd.operation==='save_recipe'){const r=cmd.payload;state.recipes[r.id||'new']={...r,id:r.id||'new'};}
    if(cmd.operation==='set_ingredients'||cmd.operation==='save_amounts'){
     for(const raw of cmd.payload.items&&cmd.operation==='set_ingredients'?cmd.payload.items:cmd.payload.ingredients||[]){
@@ -116,9 +123,8 @@ const assert = require('node:assert/strict');
     const p=cmd.payload, meals=state.plan[p.date];
     meals[p.slot].cooked=p.cooked;
    }
-   if(cmd.operation==='set_meal'){
-    if(window.rejectMeal) throw Error('Speichern fehlgeschlagen');
-    const p=cmd.payload,meals=state.plan[p.date]||[],slot=p.slot||0;
+   const setMeal=p=>{
+    const meals=state.plan[p.date]||[],slot=p.slot||0;
     while(meals.length<=slot)meals.push(null);
     meals[slot]=p.recipe_id?{recipe_id:p.recipe_id,servings:p.servings,...(p.cook_servings?{cook_servings:p.cook_servings}:{}),...(p.prepared_from?{prepared_from:p.prepared_from}:{})}:null;
     while(meals.length&&meals.at(-1)===null)meals.pop();
@@ -128,12 +134,20 @@ const assert = require('node:assert/strict');
      while(target.length<=slot)target.push(null);
      target[slot]={recipe_id:p.recipe_id,servings,prepared_from:{date:p.date,slot:p.slot}};
     }
+   };
+   if(cmd.operation==='set_meal'){
+    if(window.rejectMeal) throw Error('Speichern fehlgeschlagen');
+    setMeal(cmd.payload);
    }
+   if(cmd.operation==='plan_meals') cmd.payload.items.forEach(setMeal);
    state.revision++;
+   window.undoState=['set_meal','plan_meals','delete_recipe'].includes(cmd.operation)?[state.revision,before]:null;
   }return structuredClone(state);}};
   const card=document.createElement('essensplan-card');card.setConfig({mode:'today'});document.querySelector('main').append(card);card.hass=hass;window.card=card;
  });
  const card=page.locator('essensplan-card');
+ // Edit lives in the recipe details now.
+ const editRecipe=async id=>{await card.locator(`[data-recipe="${id}"]`).click();await card.locator('dialog [data-edit-recipe]').click();};
  const capture=async (name, locator)=>{
   if (process.env.ESSENSPLAN_DOC_IMAGES) await locator.screenshot({path:path.join(process.env.ESSENSPLAN_DOC_IMAGES,name+'.png'),animations:'disabled'});
  };
@@ -402,7 +416,12 @@ const assert = require('node:assert/strict');
    portion:{kcal:0,protein:0,carbs:0,fat:0},total:{kcal:0,protein:0,carbs:0,fat:0}}};
   state.modules={nutrition:true};return card.load();
  });
- assert.match(await card.locator('[data-recipe-card="r1"]').innerText(),/noch nicht berechenbar · 2 Zutaten offen/);
+ // Cards stay slim: name, duration, tags; nutrition and actions live in the recipe details.
+ assert.doesNotMatch(await card.locator('[data-recipe-card="r1"]').innerText(),/kcal|berechenbar|Bearbeiten|Löschen|Mengen/);
+ await card.locator('[data-recipe="r1"]').click();
+ assert.match(await card.locator('dialog').innerText(),/noch nicht berechenbar · 2 Zutaten offen/);
+ await card.locator('dialog [data-close]').last().click();
+ await card.locator('dialog').waitFor({state:'detached'});
  // The household ingredient list: one row per ingredient, suggestions, spices hidden under "Offen".
  await card.locator('[data-ingredients]').click();
  const nutritionDialog=card.locator('dialog');
@@ -451,8 +470,8 @@ const assert = require('node:assert/strict');
  assert(await page.evaluate(()=>calls.some(cmd=>cmd.operation==='set_ingredients' &&
   cmd.payload.items[0].nutrition.product.barcode==='3017620422003' && cmd.payload.items[0].name==='Hähnchen')));
  await nutritionDialog.waitFor({state:'detached'});
- assert.match(await card.locator('[data-recipe-card="r1"]').innerText(),/unvollständig.*125 kcal/s);
  await card.locator('[data-recipe="r1"]').click();
+ assert.match(await nutritionDialog.innerText(),/unvollständig.*125 kcal/s);
  assert.match(await nutritionDialog.innerText(),/Gesamtgericht.*500 kcal.*Menge fehlt: Zwiebel/s);
  await nutritionDialog.locator('[data-close]').click();
  await nutritionDialog.waitFor({state:'detached'});
@@ -507,7 +526,8 @@ const assert = require('node:assert/strict');
  await nutritionDialog.waitFor({state:'detached'});
  await page.evaluate(()=>{delete state.modules.contribute;delete state.modules.contribute_test_server;return card.load();});
  // Amounts table: typing keeps focus, a piece needs a weight, one save sends amounts and the list entry.
- await card.locator('[data-amounts="r1"]').click();
+ await card.locator('[data-recipe="r1"]').click();
+ await card.locator('dialog [data-amounts-detail]').click();
  const amountRows=nutritionDialog.locator('.amount-row');
  await amountRows.nth(1).getByText('Menge fehlt').waitFor();
  assert.match(await amountRows.nth(0).innerText(),/✓ ≈ 500 g/);
@@ -526,9 +546,15 @@ const assert = require('node:assert/strict');
  const saved=await page.evaluate(()=>calls.findLast(cmd=>cmd.operation==='save_amounts').payload);
  assert.deepEqual(saved.items,[{quantity:'500',unit:'g'},{quantity:'2',unit:'stück'},{quantity:'',unit:''}]);
  assert.deepEqual(saved.ingredients.map(i=>[i.name,i.weights,i.nutrition?.code]),[['Zwiebel',{'stück':'80'},'A1']]);
- assert.match(await card.locator('[data-recipe-card="r1"]').innerText(),/Pro Portion\n125 kcal/);
+ await card.locator('[data-recipe="r1"]').click();
+ assert.match(await nutritionDialog.innerText(),/Pro Portion\n125 kcal/);
+ await nutritionDialog.locator('[data-close]').last().click();
+ await nutritionDialog.waitFor({state:'detached'});
  await page.evaluate(saved=>{state.recipes.r1=JSON.parse(saved);state.modules.nutrition=false;return card.load();},savedRecipe);
- assert.equal(await card.locator('[data-amounts]').count(),0);
+ await card.locator('[data-recipe="r1"]').click();
+ assert.equal(await card.locator('dialog [data-amounts-detail]').count(),0);
+ await card.locator('dialog [data-close]').last().click();
+ await card.locator('dialog').waitFor({state:'detached'});
  assert.equal(await card.locator('[data-ingredients]').count(),0);
  // Categories and tags: chips on the cards, filter bar, editor with suggestions, recipe choice.
  await page.evaluate(()=>{
@@ -550,7 +576,7 @@ const assert = require('node:assert/strict');
  assert(await card.locator('[data-recipe-card="r1"]').isHidden());
  await card.locator('#recipe-search').fill('');
  assert(await card.locator('[data-recipe-card="r1"]').isVisible());
- await card.locator('[data-edit="r1"]').click();
+ await editRecipe('r1');
  await card.locator('#category').selectOption('Pfanne & Wok');
  assert.equal(await card.locator('#tag-suggestions [data-add-tag]').allInnerTexts().then(x=>x.join()),'+ Kinder');
  await card.locator('#tag-suggestions [data-add-tag="Kinder"]').click();
@@ -561,6 +587,20 @@ const assert = require('node:assert/strict');
  const tagged=await page.evaluate(()=>calls.findLast(c=>c.operation==='save_recipe').payload);
  assert.deepEqual([tagged.category,tagged.tags],['Pfanne & Wok',['Kinder','Feierabend']]);
  assert.match(await card.locator('[data-recipe-card="r1"] .tags').innerText(),/Pfanne & Wok\s*Kinder\s*Feierabend/);
+ // The name opens the details; deleting lives in the editor, happens at once and can be undone.
+ await card.locator('[data-recipe-open="pasta"]').click();
+ assert.match(await card.locator('dialog h2').innerText(),/Tomatennudeln/);
+ await card.locator('dialog [data-edit-recipe]').click();
+ await card.locator('#delete-recipe').click();
+ await card.locator('.undo-toast').waitFor();
+ assert(await page.evaluate(()=>!state.recipes.pasta));
+ assert.equal(await card.locator('[data-recipe-card="pasta"]').count(),0);
+ await card.locator('.undo-toast [data-act="undo"]').click();
+ await card.locator('[data-recipe-card="pasta"]').waitFor();
+ assert(await page.evaluate(()=>state.recipes.pasta.name==='Tomatennudeln'));
+ await editRecipe('pasta');
+ await card.locator('#cancel').click();
+ assert.equal(await card.locator('.undo-toast').count(),0,'the offer ends with the undo');
  await page.evaluate(saved=>{state.recipes.r1=JSON.parse(saved);delete state.recipes.pasta;delete state.auto_tags;return card.load();},savedRecipe);
  await card.locator('[data-act="new"]').click();
  await card.locator('#recipe-screenshot').setInputFiles([...pages,pages[0]]);
@@ -630,7 +670,7 @@ const assert = require('node:assert/strict');
  await card.locator('#steps').fill('Schneiden.\nKochen.');
  await card.locator('#minutes').fill('25');
  await card.locator('button[type=submit]').click();
- await card.locator('[data-edit="new"]').waitFor();
+ await card.locator('[data-recipe-card="new"]').waitFor();
  await card.locator('#recipe-search').fill('Kartoffeln');
  assert.equal(await card.locator('[data-recipe-card]:visible').count(),1);
  await card.locator('[data-favorite="new"]').click();
@@ -685,12 +725,12 @@ const assert = require('node:assert/strict');
  await dialog.waitFor({state:'hidden'});
  await page.setViewportSize({width:1024,height:768});
  // Unsaved text survives a periodic/background fetch.
- await card.locator('[data-edit="new"]').click();await card.locator('#name').fill('Ungespeichert');
+ await editRecipe('new');await card.locator('#name').fill('Ungespeichert');
  assert.equal(await rows.nth(0).locator('[data-unit]').inputValue(),'kg');
  assert.equal(await rows.nth(1).locator('[data-quantity]').inputValue(),'');
  await page.evaluate(()=>card.load());assert.equal(await card.locator('#name').inputValue(),'Ungespeichert');
  await card.locator('#cancel').click();
- await card.locator('[data-edit="new"]').click();
+ await editRecipe('new');
  await card.locator('#recipe-screenshot').setInputFiles({name:'rezept.png',mimeType:'image/png',buffer:Buffer.from(screenshot,'base64')});
  await card.locator('#ocr-review').waitFor({timeout:30000});
  await card.locator('#ocr-text').fill('500 g Kartoffeln\n1 TL Oregano');
@@ -710,16 +750,16 @@ const assert = require('node:assert/strict');
   };
  });
  for(const id of ['ab','cd']){
-  await card.locator('[data-edit="new"]').click();
+  await editRecipe('new');
   await card.locator('#image-file').setInputFiles({name:'bild.png',mimeType:'image/png',buffer:png});
   await card.locator('#image-preview').waitFor();
   await card.locator('button[type=submit]').click();
   await card.locator(`img[src="/api/image/serve/${id.repeat(16)}/original"]`).waitFor({state:'attached'});
  }
- await card.locator('[data-edit="new"]').click();
+ await editRecipe('new');
  await card.locator('#remove-image').click();
  await card.locator('button[type=submit]').click();
- await card.locator('[data-edit="new"]').waitFor();
+ await card.locator('[data-recipe-card="new"]').waitFor();
  assert(await page.evaluate(()=>state.recipes.new.image==='' && uploads===2));
  await card.locator('[data-mode="shopping"]').click();await card.locator('[data-check="s1"]').check();
  assert(await page.evaluate(()=>calls.some(c=>c.operation==='complete'&&c.payload.completed)));
@@ -761,16 +801,24 @@ const assert = require('node:assert/strict');
  const slotSheet=(date,slot)=>card.locator(`[data-slot-open="${date}"][data-slot="${slot}"]`);
  const sheet=card.locator('dialog');
  await pick.click();
- await dialog.locator('select').selectOption('recent');
- assert.match(await dialog.innerText(),/Keine passenden Rezepte/);
- await page.evaluate(()=>{state.recipes.salad.category='Salat';});
+ // Sorting by cooking history; nothing cooked yet, so every pick says so.
+ await dialog.locator('[data-sort]').selectOption('recent');
+ assert.match(await dialog.locator('[data-pick]').first().innerText(),/noch nie gekocht/);
+ await dialog.locator('[data-sort]').selectOption('favorites');
+ await page.evaluate(()=>{state.recipes.salad.category='Salat';state.auto_tags={salad:['schnell']};});
  await dialog.locator('[data-close]').click();
  await page.evaluate(()=>card.load());
  await pick.click();
  assert.deepEqual(await dialog.locator('optgroup[label="Kategorie"] option').allInnerTexts(),['Salat (1)']);
- await dialog.locator('select').selectOption('c:Salat');
+ await dialog.locator('[data-tag]').selectOption('c:Salat');
  assert.deepEqual(await dialog.locator('[data-pick]').evaluateAll(b=>b.map(x=>x.dataset.pick)),['salad']);
- await dialog.locator('select').selectOption('');
+ await dialog.locator('[data-tag]').selectOption('');
+ // Quick chips filter in one tap; a chip without matching recipes is not offered.
+ assert.deepEqual(await dialog.locator('[data-chip]').allInnerTexts(),['⏱ bis 30 Min.']);
+ await dialog.locator('[data-chip="t:schnell"]').click();
+ assert.deepEqual(await dialog.locator('[data-pick]').evaluateAll(b=>b.map(x=>x.dataset.pick)),['salad']);
+ await dialog.locator('[data-chip="t:schnell"]').click();
+ assert(await dialog.locator('[data-pick]').count()>1);
  await dialog.locator('input').fill('Tomaten');
  await capture('rezeptwahl',dialog);
  // Second tap plans directly with the recipe's own portions; no form in between.
@@ -809,7 +857,7 @@ const assert = require('node:assert/strict');
  await card.locator('[data-cooked="2026-10-15"][data-slot="0"]').click();
  assert.match(await card.locator('[data-date="2026-10-16"]').innerText(),/Vorbereitet am/);
  await pick.click();
- await dialog.locator('select').selectOption('recent');
+ await dialog.locator('[data-sort]').selectOption('recent');
  assert.equal(await dialog.locator('[data-pick="r1"]').count(),1);
  await dialog.locator('[data-close]').click();
  // Portions change in the schedule dialog; the cook portions and the cooked flag are kept.
@@ -848,13 +896,47 @@ const assert = require('node:assert/strict');
  await sheet.locator('[data-pick="salad"]').click();
  await card.locator('dialog').waitFor({state:'detached'});
  assert(await page.evaluate(()=>state.plan['2026-10-15'][1].recipe_id==='salad'&&!state.plan['2026-10-15'][1].cook_servings));
- // Removing needs a second tap; a freed lunch never moves dinner.
+ // Removing happens at once and can be undone; a freed lunch never moves dinner.
  await slotSheet('2026-10-15',0).click();
  await sheet.locator('[data-slot-action="remove"]').click();
- assert.equal(await sheet.locator('[data-slot-action="remove"]').innerText(),'Wirklich entfernen?');
- assert(await page.evaluate(()=>state.plan['2026-10-15'][0]!==null));
- await sheet.locator('[data-slot-action="remove"]').click();
  await card.locator('dialog').waitFor({state:'detached'});
+ assert(await page.evaluate(()=>state.plan['2026-10-15'][0]===null&&state.plan['2026-10-15'][1].recipe_id==='salad'));
+ assert.match(await card.locator('.undo-toast').innerText(),/aus dem Plan entfernt/);
+ await card.locator('.undo-toast [data-act="undo"]').click();
+ await card.locator('.undo-toast').waitFor({state:'detached'});
+ assert(await page.evaluate(()=>state.plan['2026-10-15'][0]?.recipe_id==='r1'&&state.plan['2026-10-15'][1].recipe_id==='salad'));
+ assert.match(await card.locator('[role=status]').innerText(),/Rückgängig gemacht/);
+ // Suggestions fill free places of the shown week in one change; unchecked ones stay free.
+ await page.evaluate(()=>{state.recipes.soup={id:'soup',name:'Suppe',servings:'3',image:'',minutes:25,ingredients:[],steps:[]};
+  state.recipes.wrap={id:'wrap',name:'Wraps',servings:'2',image:'',favorite:true,ingredients:[],steps:[]};
+  state.recipes.bowl={id:'bowl',name:'Zucchini-Auflauf',servings:'2',image:'',minutes:60,ingredients:[],steps:[]};return card.load();});
+ await card.locator('[data-act="suggest"]').click();
+ const suggest=card.locator('dialog');
+ const suggestRows=suggest.locator('.suggest-row');
+ const names=await suggestRows.locator('strong').allInnerTexts();
+ assert.deepEqual(names.slice(0,2),['★ Wraps','Suppe'],'favourite first, then never cooked');
+ assert.equal(new Set(names).size,names.length,'no dish twice');
+ // Unchecked rows free their dish; swapping cycles through dishes no checked row uses.
+ for(let i=1;i<names.length;i++) await suggestRows.nth(i).locator('[data-keep]').uncheck();
+ assert.equal(await suggest.locator('[data-apply]').innerText(),'1 Gericht einplanen');
+ await suggestRows.nth(1).locator('[data-swap]').click();
+ const swapped=await suggestRows.nth(1).locator('strong').innerText();
+ assert.equal(swapped,'Zucchini-Auflauf','the next free dish');
+ assert.equal(await suggest.locator('[data-apply]').innerText(),'2 Gerichte einplanen','swapping keeps the row');
+ await suggestRows.nth(1).locator('[data-keep]').uncheck();
+ await suggest.locator('[data-apply]').click();
+ await suggest.waitFor({state:'detached'});
+ const suggested=await page.evaluate(()=>calls.findLast(c=>c.operation==='plan_meals').payload.items);
+ assert.deepEqual(suggested.map(i=>[i.recipe_id,i.servings]),[['wrap','2']]);
+ assert(await page.evaluate(date=>state.plan[date].some(m=>m?.recipe_id==='wrap'),suggested[0].date));
+ assert.match(await card.locator('.undo-toast').innerText(),/1 Gericht eingeplant/);
+ await card.locator('.undo-toast [data-act="undo"]').click();
+ await card.locator('.undo-toast').waitFor({state:'detached'});
+ assert(await page.evaluate(()=>!Object.values(state.plan).flat().some(m=>m?.recipe_id==='wrap')));
+ await page.evaluate(()=>{delete state.recipes.soup;delete state.recipes.wrap;delete state.recipes.bowl;return card.load();});
+ await slotSheet('2026-10-15',0).click();
+ await sheet.locator('[data-slot-action="remove"]').click();
+ await card.locator('.undo-toast').waitFor();
  assert(await page.evaluate(()=>state.plan['2026-10-15'][0]===null&&state.plan['2026-10-15'][1].recipe_id==='salad'));
  await slotSheet('2026-10-15',1).click();
  await sheet.locator('[data-slot-action="view"]').click();
@@ -959,6 +1041,6 @@ const assert = require('node:assert/strict');
  await page.goBack();
  await card.locator('[data-mode="week"][aria-current=page]').waitFor();
  assert.deepEqual(errors,[]);
- console.log('PASS: one navigation, back button, tap, long press, week tiles and action sheet, scaled ingredients, portion change, own ingredient amounts and cooking mode, recipe creation, checklist, escaping; two meals, conflict protection, replace and remove one slot, slot-specific detail URLs with origin tab, retained meals after reducing count, failed save/retry, mobile width.');
+ console.log('PASS: one navigation, back button, tap, long press, week tiles and action sheet, scaled ingredients, portion change, own ingredient amounts and cooking mode, recipe creation, checklist, escaping; two meals, conflict protection, replace and remove one slot, slot-specific detail URLs with origin tab, retained meals after reducing count, failed save/retry, mobile width; slim recipe cards, delete in the editor, undo, picker chips and sorting, week suggestions.');
  } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1;});
