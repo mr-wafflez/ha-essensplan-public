@@ -72,7 +72,7 @@ export const recipesMethods = {
       <p id="recipe-match-count" class="muted" aria-live="polite"></p>
       <div class="recipe-grid">${Object.values(this.data.recipes).map(r=>`<article class="recipe-card" data-recipe-card="${esc(r.id)}">
       <div class="recipe-media">${this.recipeImage(r)}<button type="button" class="fav" data-favorite="${esc(r.id)}" aria-pressed="${Boolean(r.favorite)}" aria-label="${esc(r.name)} als Favorit${r.favorite?' entfernen':' markieren'}" title="Favorit">${r.favorite?'★':'☆'}</button><div class="bubbles">${bubble('schedule',r.id,`${r.name} einplanen`,calendar)}${bubble('recipe',r.id,`Rezeptdetails: ${r.name}`,book)}</div></div>
-      <div class="recipe-info"><h3>${esc(r.name)}</h3><small>${this.recipeMeta(r)}</small>${this.tagChipsHTML(r)}${this.nutritionHTML(r)}<div class="actions">${this.data.modules?.nutrition && r.ingredients.length?`<button data-amounts="${esc(r.id)}">Mengen &amp; Nährwerte</button>`: ''}<button data-edit="${esc(r.id)}">Bearbeiten</button><button class="danger" data-delete="${esc(r.id)}">Löschen</button></div></div></article>`).join('')}</div>
+      <div class="recipe-info"><h3><button type="button" class="recipe-name" data-recipe-open="${esc(r.id)}">${esc(r.name)}</button></h3><small>${this.recipeMeta(r)}</small>${this.tagChipsHTML(r)}</div></article>`).join('')}</div>
       ${Object.keys(this.data.recipes).length?'':'<p>Hier entsteht eure persönliche Rezeptsammlung. Bilder sind optional.</p>'}`;
   },
   openRecipeDialog(id, trigger, schedule = false, editMeal, openLeftover = false) {
@@ -101,10 +101,11 @@ export const recipesMethods = {
       ${r.note?`<p class="cook-note">📝 <b>Notiz:</b> ${esc(r.note)}</p>`:''}
       <h3>Zutaten</h3>${ingredientListHTML(r.ingredients, i=>i.quantity == null ? esc(i.name) : `${pretty(Number(i.quantity))} ${esc(i.unit)} ${esc(i.name)}`, '')}
       <h3>Zubereitung</h3>${r.steps.length ? '' : '<p>Keine Zubereitung eingetragen.</p>'}${stepListHTML(r.steps)}
-      <div class="actions"><button class="primary" data-plan>Einplanen</button>${this.data.modules?.nutrition && r.ingredients.length?'<button data-amounts-detail>Mengen &amp; Nährwerte</button>':''}<button data-close>Schließen</button></div>`});
+      <div class="actions"><button class="primary" data-plan>Einplanen</button><button data-edit-recipe>Bearbeiten</button>${this.data.modules?.nutrition && r.ingredients.length?'<button data-amounts-detail>Mengen &amp; Nährwerte</button>':''}<button data-close>Schließen</button></div>`});
     this.bindRecipeImages(dialog);
     if (!schedule) {
       dialog.querySelector('[data-plan]').onclick=()=>dialog.handOver(()=>this.openQuickSchedule(id,trigger));
+      dialog.querySelector('[data-edit-recipe]').onclick=()=>dialog.handOver(()=>this.editor(id));
       const amounts=dialog.querySelector('[data-amounts-detail]');
       if (amounts) amounts.onclick=()=>this.openAmounts(id,trigger);
     } else {
@@ -278,7 +279,7 @@ export const recipesMethods = {
       <fieldset class="ingredients-field"><legend>Zutaten</legend>
       <p class="hint">Menge und Einheit sind optional. Bei Dezimalmengen geht Komma oder Punkt. Eine Zeile ohne Menge, die mit Doppelpunkt endet (z. B. „Für die Soße:“), wird zur Abschnittsüberschrift.</p>
       <div id="ingredients"></div><button type="button" id="add-ingredient">+ Zutat hinzufügen</button></fieldset>
-      <label for="steps">Zubereitung · ein Schritt pro Zeile; „Für die Soße:“ als eigene Zeile beginnt einen Abschnitt</label><textarea id="steps">${esc(r.steps.join('\n'))}</textarea><div class="actions spacer"><button class="primary" type="submit">Rezept speichern</button><button type="button" id="cancel">Abbrechen</button></div></form>`;
+      <label for="steps">Zubereitung · ein Schritt pro Zeile; „Für die Soße:“ als eigene Zeile beginnt einen Abschnitt</label><textarea id="steps">${esc(r.steps.join('\n'))}</textarea><div class="actions spacer"><button class="primary" type="submit">Rezept speichern</button><button type="button" id="cancel">Abbrechen</button>${id&&this.data.recipes[id]?'<button type="button" class="danger" id="delete-recipe">Rezept löschen</button>':''}</div></form>`;
     const form=this.shadowRoot.querySelector('form');
     const field=key=>this.shadowRoot.querySelector(`#${key}`);
     this.bindTagSuggestions(field('tags'),field('tag-suggestions'));
@@ -476,6 +477,12 @@ export const recipesMethods = {
     }
     const busy=value=>{chooseImage.disabled=value;removeImage.disabled=value;saveButton.disabled=value;};
     field('cancel').onclick = ()=>this.render();
+    const remove=field('delete-recipe');
+    if (remove) remove.onclick=async()=>{
+      // No question first: the notice that follows offers to undo it.
+      if (await this.change('delete_recipe',{id},this._editRevision)) this.offerUndo(`„${r.name}“ gelöscht.`);
+      else if (form.isConnected) field('error').textContent=this._error;
+    };
     chooseImage.onclick=()=>fileInput.click();
     fileInput.onchange=async()=>{
       const file=fileInput.files[0];

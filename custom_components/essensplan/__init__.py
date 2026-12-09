@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 from .const import (CONF_COOK_NOTIFY, CONF_MEALS_PER_DAY, CONF_NUTRITION_ENABLED, CONF_OFF_PASSWORD, CONF_OFF_STAGING, CONF_OFF_USER,
                     DEFAULT_MEALS_PER_DAY, DOMAIN, PLATFORMS)
 from .listeners import Listeners
-from .model import (CATEGORIES, NUTRITION_OPERATIONS, OPERATIONS, auto_tags, initial_state, mutate, normalize_state,
+from .model import (CATEGORIES, NUTRITION_OPERATIONS, OPERATIONS, UNDOABLE_OPERATIONS, auto_tags, initial_state, mutate, normalize_state,
                     shopping, shopping_week)
 from .frontend import async_register_frontend, async_setup_frontend_entry, async_unload_frontend_entry
 from .sync import ShoppingSync
@@ -36,6 +36,7 @@ class Planner(Listeners):
         self.lock = asyncio.Lock()
         self.listeners = set()
         self._derived = (None, None, None)
+        self._undo = None  # (revision after the change, state before it)
 
     @staticmethod
     def today():
@@ -80,8 +81,14 @@ class Planner(Listeners):
                 raise ValueError('Daten wurden inzwischen geändert. Bitte neu laden und erneut versuchen.')
             if operation in NUTRITION_OPERATIONS and not self.nutrition_enabled:
                 raise ValueError('Das Nährwertmodul ist deaktiviert')
-            new = mutate(self.state, operation, payload, self.today(), self.meals_per_day)
+            if operation == 'undo':
+                if not self._undo or self._undo[0] != self.state['revision']:
+                    raise ValueError('Das lässt sich nicht mehr rückgängig machen.')
+                new = {**self._undo[1], 'revision': self.state['revision'] + 1}
+            else:
+                new = mutate(self.state, operation, payload, self.today(), self.meals_per_day)
             await self.store.async_save(new)
+            self._undo = (new['revision'], self.state) if operation in UNDOABLE_OPERATIONS else None
             self.state = new
             self.notify()
             return self.snapshot()
@@ -171,7 +178,7 @@ async def ws_get(hass, connection, msg):
 
 @websocket_api.websocket_command({
     vol.Required('type'): 'essensplan/change',
-    vol.Required('operation'): vol.In(list(OPERATIONS)),
+    vol.Required('operation'): vol.In([*OPERATIONS, 'undo']),
     vol.Required('payload'): dict,
     vol.Required('revision'): vol.All(int, vol.Range(min=0)),
 })

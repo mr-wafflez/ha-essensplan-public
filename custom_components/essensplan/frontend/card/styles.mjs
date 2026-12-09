@@ -319,5 +319,17 @@ export const CARD_STYLES = `
       :host([data-design=warm]) .recipe-info .actions button.danger{background:transparent;color:var(--ep-tomato);margin-left:auto}
       .cook-side{margin-top:8px;padding:12px 16px;border-radius:18px}.cook-side h3{margin-top:4px}
       dialog.cook .cook-timers{padding:10px max(16px,calc((100% - 820px)/2)) 0}
+      .recipe-info h3 button.recipe-name{all:unset;cursor:pointer;font:inherit;color:inherit;overflow-wrap:anywhere}
+      .recipe-info h3 button.recipe-name:hover{text-decoration:underline}.recipe-info h3 button.recipe-name:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px;border-radius:4px}
+      button.pick span small{display:block;font-weight:400;font-size:12px;color:var(--secondary-text-color);margin-top:2px}
+      .picker-chips{margin:8px 0 0}.picker-options{display:flex;flex-wrap:wrap;gap:0 12px}.picker-options label{flex:1 1 160px}
+      .suggest-list{display:grid;gap:8px;margin:10px 0}
+      .suggest-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:16px;background:var(--ep-surface-2,#8881)}
+      .suggest-row .check{flex:1;border:0;padding:4px 0;min-width:0}.suggest-row .thumb{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:0 0 auto}
+      .suggest-row .slot-text{display:flex;flex-direction:column;gap:2px;min-width:0}.suggest-row small{color:var(--secondary-text-color)}
+      .suggest-row button{flex:0 0 auto;border-radius:999px;padding:6px 12px}
+      .undo-toast{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:12px;justify-content:space-between;margin:16px auto 0;max-width:520px;
+        padding:10px 10px 10px 16px;border-radius:16px;background:var(--ep-text,#202631);color:var(--ep-bg,#fff);box-shadow:0 8px 24px #0004}
+      .undo-toast button{background:transparent;color:inherit;border:1px solid currentColor;border-radius:999px;padding:6px 14px;font-weight:650}
       @media(max-width:450px){:host([data-design=warm]) ha-card{padding:14px;border-radius:22px}:host([data-design=warm]) .tile strong{font-size:23px}}
     `;

@@ -1,5 +1,6 @@
 /* Today, week plan, slot actions and recipe detail. Mixed into the card class. */
-import {asset, esc, offsetDay, monday, labelDate, pretty, ingredientListHTML, stepListHTML, scaleStepText, isIngredientSection} from './util.mjs';
+import {asset, esc, offsetDay, monday, labelDate, pretty, ingredientListHTML, stepListHTML, scaleStepText, isIngredientSection,
+  lastCooked, cookedAgo, suggestMeals} from './util.mjs';
 
 export const planMethods = {
   todayHTML() {
@@ -27,36 +28,52 @@ export const planMethods = {
   // Portions and meal prep stay one tap away in the slot sheet.
   openRecipePicker(date,slot,trigger,replace=false) {
     const revision=this.data.revision;
-    const recent=new Map();
-    for (const stamp of Object.keys(this.data.plan).sort()) for (const meal of this.mealsFor(stamp)) {
-      if (meal?.cooked) recent.set(meal.recipe_id,stamp);
-    }
+    const last=lastCooked(this.data.recipes,this.data.plan,this.data.today);
+    // The choice of filters and order stays for the next pick in this session.
+    const prefs=this._pickerPrefs||={chips:[],sort:'favorites',tag:''};
+    const recipes=Object.values(this.data.recipes);
+    const chips=[['favorite','★ Favoriten',r=>r.favorite],['t:schnell','⏱ bis 30 Min.',null],['t:vegetarisch','🌱 vegetarisch',null]]
+      .map(([key,label,test])=>({key,label,test:test||(r=>this.recipeFilterKeys(r).has(key))}))
+      .filter(chip=>recipes.some(chip.test));
+    const options=this.tagFilterOptions().filter(o=>!chips.some(chip=>chip.key===o.key));
+    const group=(label,items)=>items.length?`<optgroup label="${label}">${items.map(o=>`<option value="${esc(o.key)}"${prefs.tag===o.key?' selected':''}>${esc(o.label)} (${o.count})</option>`).join('')}</optgroup>`:'';
+    const sorts=[['favorites','Favoriten zuerst'],['oldest','Lange nicht gekocht'],['recent','Zuletzt gekocht'],['name','A–Z']];
     // No autofocus on the search: on phones it would open the keyboard over the recipes.
     const dialog=this.makeDialog({className:'sheet',labelledBy:'picker-title',trigger,html:`<div class="sheet-head"><h2 id="picker-title" tabindex="-1" autofocus>Rezept auswählen</h2><button type="button" data-close aria-label="Schließen">✕</button></div>
       <p class="sheet-sub">${esc(labelDate(date))} · Gericht ${slot+1}</p>
       <label>Rezepte oder Zutaten suchen<input type="search"></label>
-      <label>Rezeptauswahl<select><option value="">Alle Rezepte</option><option value="favorites">Favoriten</option>
-      <option value="recent">Zuletzt gekocht</option>${(()=>{const options=this.tagFilterOptions();
-        const group=(label,items)=>items.length?`<optgroup label="${label}">${items.map(o=>`<option value="${esc(o.key)}">${esc(o.label)} (${o.count})</option>`).join('')}</optgroup>`:'';
-        return group('Kategorie',options.filter(o=>o.category))+group('Tags',options.filter(o=>!o.category));})()}</select></label>
+      ${chips.length?`<div class="tag-filter picker-chips" role="group" aria-label="Rezepte eingrenzen">${chips.map(chip=>
+        `<button type="button" data-chip="${esc(chip.key)}" aria-pressed="${prefs.chips.includes(chip.key)}">${esc(chip.label)}</button>`).join('')}</div>`:''}
+      <div class="picker-options"><label>Sortieren<select data-sort>${sorts.map(([value,label])=>`<option value="${value}"${prefs.sort===value?' selected':''}>${label}</option>`).join('')}</select></label>
+      ${options.length?`<label>Kategorie oder Tag<select data-tag><option value="">Alle</option>${group('Kategorie',options.filter(o=>o.category))+group('Tags',options.filter(o=>!o.category))}</select></label>`:''}</div>
       <p role="alert" id="dialog-error"></p>
       <div class="picker-list picker-grid sheet-scroll" aria-live="polite"></div>`});
-    const search=dialog.querySelector('input'), filter=dialog.querySelector('select'), list=dialog.querySelector('.picker-list');
-    const error=dialog.querySelector('#dialog-error');
-    const recipes=Object.values(this.data.recipes);
+    const search=dialog.querySelector('input'), sort=dialog.querySelector('[data-sort]'), tag=dialog.querySelector('[data-tag]');
+    const list=dialog.querySelector('.picker-list'), error=dialog.querySelector('#dialog-error');
+    const never='0000-00-00';
     const update=()=>{
+      prefs.sort=sort.value; prefs.tag=tag?.value||'';
       const words=search.value.toLocaleLowerCase('de').trim().split(/\s+/);
-      const tagged=filter.value.includes(':');
-      const matches=recipes.filter(r=>(filter.value!=='favorites'||r.favorite) &&
-        (filter.value!=='recent'||recent.has(r.id)) && (!tagged||this.recipeFilterKeys(r).has(filter.value)) &&
+      const active=chips.filter(chip=>prefs.chips.includes(chip.key));
+      const matches=recipes.filter(r=>active.every(chip=>chip.test(r)) && (!prefs.tag||this.recipeFilterKeys(r).has(prefs.tag)) &&
         words.every(word=>{const {category,tags,auto}=this.recipeTags(r);
           return [r.name,category,...tags,...auto,...r.ingredients.map(i=>i.name)].join(' ').toLocaleLowerCase('de').includes(word);}));
-      matches.sort((a,b)=>(filter.value==='recent'?recent.get(b.id).localeCompare(recent.get(a.id)):Number(Boolean(b.favorite))-Number(Boolean(a.favorite)))||a.name.localeCompare(b.name,'de'));
-      list.innerHTML=matches.length?matches.map(r=>`<button type="button" class="pick" data-pick="${esc(r.id)}">${this.recipeImage(r)}<span>${r.favorite?'★ ':''}${esc(r.name)}</span></button>`).join(''):
+      const order={favorites:(a,b)=>Number(Boolean(b.favorite))-Number(Boolean(a.favorite)),
+        oldest:(a,b)=>(last.get(a.id)||never).localeCompare(last.get(b.id)||never),
+        recent:(a,b)=>(last.get(b.id)||never).localeCompare(last.get(a.id)||never), name:()=>0}[prefs.sort];
+      matches.sort((a,b)=>order(a,b)||a.name.localeCompare(b.name,'de'));
+      list.innerHTML=matches.length?matches.map(r=>`<button type="button" class="pick" data-pick="${esc(r.id)}">${this.recipeImage(r)}<span>${r.favorite?'★ ':''}${esc(r.name)}<small>${r.minutes?`${esc(r.minutes)} Min. · `:''}${esc(cookedAgo(last.get(r.id),this.data.today))}</small></span></button>`).join(''):
         '<p>Keine passenden Rezepte.</p>';
       this.bindRecipeImages(list);
     };
-    search.oninput=filter.onchange=update;
+    dialog.querySelectorAll('[data-chip]').forEach(button=>button.onclick=()=>{
+      const key=button.dataset.chip;
+      prefs.chips=prefs.chips.includes(key)?prefs.chips.filter(k=>k!==key):[...prefs.chips,key];
+      button.setAttribute('aria-pressed',String(prefs.chips.includes(key)));
+      update();
+    });
+    search.oninput=sort.onchange=update;
+    if (tag) tag.onchange=update;
     list.onclick=event=>{
       const id=event.target.closest('[data-pick]')?.dataset.pick;
       if (!id) return;
@@ -116,11 +133,87 @@ export const planMethods = {
     dialog.querySelector('[data-more-options]').onclick=()=>dialog.handOver(()=>this.openRecipeDialog(id,trigger,true));
     dialog.showModal();
   },
+  // Free places of the shown week from today on.
+  freePlaces() {
+    const places=[];
+    for (let i=0;i<7;i++) {
+      const date=offsetDay(this.week,i);
+      if (date<this.data.today) continue;
+      const meals=this.mealsFor(date);
+      for (let slot=0;slot<this.slotCount(date);slot++) if (!meals[slot]) places.push({date,slot});
+    }
+    return places;
+  },
+  openSuggestions(trigger) {
+    const places=this.freePlaces(), revision=this.data.revision;
+    if (!places.length || this._saving) return;
+    const last=lastCooked(this.data.recipes,this.data.plan,this.data.today);
+    const ranked=suggestMeals({recipes:this.data.recipes,plan:this.data.plan,places,last});
+    const chosen=[];
+    places.forEach((_,i)=>{chosen[i]=ranked[i].find(id=>!chosen.includes(id)) ?? null;});
+    const keep=chosen.map(id=>id!==null);
+    const short=stamp=>new Date(`${stamp}T12:00:00`).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
+    const dialog=this.makeDialog({className:'sheet',labelledBy:'suggest-title',trigger,html:`<div class="sheet-head"><h2 id="suggest-title" tabindex="-1" autofocus>Vorschläge für die Woche</h2><button type="button" data-close aria-label="Schließen">✕</button></div>
+      <p class="muted sheet-sub">Länger nicht gekochte Gerichte und Favoriten zuerst, unter der Woche eher schnelle. Abwählen oder tauschen, dann einplanen.</p>
+      <div class="suggest-list sheet-scroll"></div><p role="alert" id="dialog-error"></p>
+      <div class="actions"><button type="button" class="primary" data-apply></button><button type="button" data-close>Abbrechen</button></div>`});
+    const list=dialog.querySelector('.suggest-list'), apply=dialog.querySelector('[data-apply]'), error=dialog.querySelector('#dialog-error');
+    const missing=chosen.filter(id=>id===null).length;
+    const draw=()=>{
+      list.innerHTML=places.map(({date,slot},i)=>{
+        const r=this.data.recipes[chosen[i]], where=`${short(date)}${this.slotCount(date)>1?` · Gericht ${slot+1}`:''}`;
+        if (!r) return '';
+        return `<div class="suggest-row"><label class="check"><input type="checkbox" data-keep="${i}"${keep[i]?' checked':''}>
+          <img class="thumb" alt="" loading="lazy" src="${esc(r.image || asset('recipe-placeholder.svg'))}"><span class="slot-text"><small>${esc(where)}</small><strong>${r.favorite?'★ ':''}${esc(r.name)}</strong>
+          <small>${r.minutes?`${esc(r.minutes)} Min. · `:''}${esc(cookedAgo(last.get(r.id),this.data.today))}</small></span></label>
+          <button type="button" data-swap="${i}" aria-label="Anderes Gericht für ${esc(where)}">↻ Anderes</button></div>`;
+      }).join('')+(missing?`<p class="hint">${missing===1?'Für einen Platz':`Für ${missing} Plätze`} gibt es kein Rezept, das nicht schon in diesen Tagen geplant ist.</p>`:'');
+      const count=keep.filter(Boolean).length;
+      apply.textContent=count===1?'1 Gericht einplanen':`${count} Gerichte einplanen`;
+      apply.disabled=!count;
+    };
+    // Dishes of unchecked rows are free again for the others.
+    const taken=i=>new Set(chosen.filter((id,j)=>j!==i && keep[j]));
+    const next=i=>{
+      const used=taken(i), options=ranked[i].filter(id=>id===chosen[i] || !used.has(id));
+      return options[(options.indexOf(chosen[i])+1)%options.length];
+    };
+    list.onclick=event=>{
+      const swap=event.target.closest('[data-swap]');
+      if (!swap) return;
+      const i=Number(swap.dataset.swap);
+      chosen[i]=next(i); keep[i]=true;
+      draw();
+      list.querySelector(`[data-swap="${i}"]`)?.focus();
+    };
+    list.onchange=event=>{
+      const box=event.target.closest('[data-keep]');
+      if (!box) return;
+      const i=Number(box.dataset.keep);
+      keep[i]=box.checked;
+      if (keep[i] && taken(i).has(chosen[i])) chosen[i]=next(i);
+      draw();
+      list.querySelector(`[data-keep="${i}"]`)?.focus();
+    };
+    apply.onclick=async()=>{
+      const items=places.map((place,i)=>keep[i]&&chosen[i]?{...place,recipe_id:chosen[i],servings:this.data.recipes[chosen[i]].servings}:null).filter(Boolean);
+      dialog.querySelectorAll('button,input').forEach(b=>b.disabled=true);
+      if (await this.change('plan_meals',{items},revision)) {
+        this.offerUndo(items.length===1?'1 Gericht eingeplant.':`${items.length} Gerichte eingeplant.`);
+      } else if (dialog.isConnected) {
+        error.textContent=this._error;
+        dialog.querySelectorAll('button,input').forEach(b=>b.disabled=false);
+      }
+    };
+    draw();
+    dialog.showModal();
+  },
   weekHTML() {
     const hasRecipes = Object.keys(this.data.recipes).length > 0;
     return `<div class="row"><h2>Wochenplan</h2><div class="actions"><button type="button" data-shift="-7" aria-label="Vorherige Woche">←</button><button type="button" data-act="this-week">Heute</button><button type="button" data-shift="7" aria-label="Nächste Woche">→</button></div></div>
       <p class="muted">${esc(labelDate(this.week))} – ${esc(labelDate(offsetDay(this.week,6)))}</p>
-      ${!hasRecipes ? '<p>Lege zuerst unter „Rezepte“ dein erstes Gericht an.</p>' : ''}
+      ${!hasRecipes ? '<p>Lege zuerst unter „Rezepte“ dein erstes Gericht an.</p>' :
+        (free=>free ? `<div class="actions"><button type="button" data-act="suggest">✨ Vorschläge für ${free===1?'den freien Platz':`${free} freie Plätze`}</button></div>` : '')(this.freePlaces().length)}
       ${Array.from({length:7},(_,i)=>{const stamp=offsetDay(this.week,i),count=this.slotCount(stamp);
         return `<section class="day ${stamp===this.data.today?'today':''}" data-date="${stamp}"><div class="day-head"><strong>${esc(labelDate(stamp))}</strong>${stamp===this.data.today?'<span class="badge">Heute</span>':''}</div>
         ${Array.from({length:count},(_,slot)=>this.slotHTML(stamp,slot,count)).join('')}</section>`;}).join('')}
@@ -163,9 +256,10 @@ export const planMethods = {
       </div><p role="alert" id="slot-error"></p><button type="button" data-close>Schließen</button>`});
     const error = dialog.querySelector('#slot-error'), handOver = dialog.handOver;
     const apply = async (operation, payload) => {
-      if (!(await this.change(operation, payload, revision)) && dialog.isConnected) error.textContent = this._error;
+      const ok = await this.change(operation, payload, revision);
+      if (!ok && dialog.isConnected) error.textContent = this._error;
+      return ok;
     };
-    let armed = false;
     dialog.querySelectorAll('[data-slot-action]').forEach(button => button.onclick = () => {
       switch (button.dataset.slotAction) {
         case 'view': handOver(() => {this._recipeId = null; this.navigate('detail', date, slot);}); break;
@@ -174,8 +268,9 @@ export const planMethods = {
         case 'replace': handOver(() => this.openRecipePicker(date, slot, trigger, true)); break;
         case 'cooked': apply('mark_cooked', {date, slot, cooked: !meal.cooked}); break;
         case 'remove':
-          if (!armed) {armed = true; button.textContent = 'Wirklich entfernen?'; break;}
-          apply('set_meal', {date, slot, recipe_id: null, servings: meal.servings});
+          // No question first: the notice that follows offers to undo it.
+          apply('set_meal', {date, slot, recipe_id: null, servings: meal.servings})
+            .then(ok => ok && this.offerUndo(`${recipe.name} aus dem Plan entfernt.`));
           break;
       }
     });

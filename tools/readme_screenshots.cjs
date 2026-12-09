@@ -109,6 +109,14 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
   await page.keyboard.press('Escape');
   await dialog.waitFor({state: 'detached'});
 
+  // Suggestions for the free places of the week.
+  await card.locator('[data-act="suggest"]').click();
+  await dialog.locator('.suggest-row').first().waitFor();
+  await page.waitForTimeout(200);
+  await shot('vorschlaege.png', dialog);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state: 'detached'});
+
   // Recipe overview with category and tag filters; one filter active.
   await page.evaluate(() => { card._mode = 'recipes'; card.render(); });
   await card.locator('[data-tag-filter="t:kinder"]').click();
@@ -135,7 +143,8 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
   await dialog.waitFor({state: 'detached'});
 
   // Amounts table of one recipe with missing assignments.
-  await card.locator(`[data-amounts="${ids['Kartoffel-Lauch-Auflauf']}"]`).click();
+  await card.locator(`[data-recipe="${ids['Kartoffel-Lauch-Auflauf']}"]`).click();
+  await dialog.locator('[data-amounts-detail]').click();
   await dialog.locator('.amount-row').first().waitFor();
   await page.waitForTimeout(300);
   await shot('mengen-naehrwerte.png', dialog);

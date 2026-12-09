@@ -10,6 +10,51 @@ export const labelDate = stamp => new Date(`${stamp}T12:00:00`).toLocaleDateStri
 export const UNITS = {'':'', g:'g', kg:'kg', ml:'ml', l:'l', 'stück':'Stück', el:'EL', tl:'TL', prise:'Prise', bund:'Bund', dose:'Dose'};
 export const unitOptions = (selected, empty = 'Ohne Einheit') => Object.entries(UNITS).map(([value, label]) =>
   `<option value="${value}"${value === (selected || '') ? ' selected' : ''}>${label || empty}</option>`).join('');
+// Whole days from a to b (ISO dates).
+export const daysBetween = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 86400000);
+// Last day each recipe was cooked: the mark from the cooking mode or a cooked plan entry, whichever is later.
+export function lastCooked(recipes, plan, today) {
+  const last = new Map();
+  for (const r of Object.values(recipes)) if (r.last_cooked) last.set(r.id, r.last_cooked);
+  for (const [stamp, meals] of Object.entries(plan)) for (const meal of meals || []) {
+    if (meal?.cooked && stamp <= today && !(last.get(meal.recipe_id) >= stamp)) last.set(meal.recipe_id, stamp);
+  }
+  return last;
+}
+export function cookedAgo(stamp, today) {
+  if (!stamp) return 'noch nie gekocht';
+  const days = daysBetween(stamp, today);
+  if (days <= 0) return 'heute gekocht';
+  if (days === 1) return 'gestern gekocht';
+  if (days < 14) return `vor ${days} Tagen gekocht`;
+  if (days < 60) return `vor ${Math.round(days / 7)} Wochen gekocht`;
+  return `vor ${Math.round(days / 30)} Monaten gekocht`;
+}
+// Ranked recipe ids for each free place: long not cooked and favourites first, quick dishes on
+// weekdays. Nothing planned within three days of the place; within a week it drops behind.
+export function suggestMeals({recipes, plan, places, last}) {
+  const planned = new Map();
+  for (const [stamp, meals] of Object.entries(plan)) for (const meal of meals || []) {
+    if (meal) planned.set(meal.recipe_id, [...(planned.get(meal.recipe_id) || []), stamp]);
+  }
+  const distance = (r, stamp) => Math.min(...(planned.get(r.id) || []).map(day => Math.abs(daysBetween(day, stamp))));
+  const score = (r, stamp) => {
+    const cooked = last.get(r.id);
+    let points = Math.min(cooked ? daysBetween(cooked, stamp) : 60, 60);
+    if (r.favorite) points += 20;
+    if (r.rating) points += (r.rating - 3) * 5;
+    const minutes = Number(r.minutes) || 0, weekday = new Date(`${stamp}T12:00:00`).getDay() % 6 !== 0;
+    if (weekday && minutes && minutes <= 30) points += 10;
+    if (weekday && minutes > 45) points -= 15;
+    if (distance(r, stamp) < 7) points -= 40;
+    return points;
+  };
+  return places.map(({date}) => Object.values(recipes)
+    .filter(r => distance(r, date) > 3)
+    .map(r => [r, score(r, date)])
+    .sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name, 'de'))
+    .map(([r]) => r.id));
+}
 export const pretty = n => new Intl.NumberFormat('de-DE',{maximumFractionDigits:3}).format(n);
 
 export async function prepareRecipeImage(file, maxMB = 20) {

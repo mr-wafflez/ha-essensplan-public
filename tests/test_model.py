@@ -493,6 +493,23 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(model.shopping(self.state,TODAY)[0]['summary'],'550 g Hähnchen')
         self.assertEqual(self.state['plan'][TODAY],[{'recipe_id':a,'servings':'2'},{'recipe_id':b,'servings':'6'}])
 
+    def test_plan_meals_fills_free_places_all_or_nothing(self):
+        a=self.add(); b=self.add(name='Salat')
+        self.plan(a)
+        items=[{'date':'2026-10-16','slot':0,'recipe_id':a,'servings':'4'},
+               {'date':TODAY,'slot':1,'recipe_id':b,'servings':'2'}]
+        self.state=model.mutate(self.state,'plan_meals',{'items':items},TODAY,2)
+        self.assertEqual(self.state['plan']['2026-10-16'],[{'recipe_id':a,'servings':'4'}])
+        self.assertEqual(self.state['plan'][TODAY][1],{'recipe_id':b,'servings':'2'})
+        before=self.state
+        for bad in ({'items':[{'date':'2026-10-17','slot':0,'recipe_id':b,'servings':'2'},
+                              {'date':TODAY,'slot':0,'recipe_id':b,'servings':'2'}]},  # occupied
+                    {'items':[]}, {'items':[{'date':'2026-10-17','recipe_id':None}]}, {}):
+            with self.assertRaises(ValueError):
+                model.mutate(before,'plan_meals',bad,TODAY,2)
+        self.assertNotIn('2026-10-17',before['plan'])
+        self.assertIn('plan_meals',model.UNDOABLE_OPERATIONS)
+
     def test_remove_one_slot_preserves_other_slots_and_their_positions(self):
         a=self.add();self.plan(a)
         self.state=model.mutate(self.state,'set_meal',{'date':TODAY,'slot':1,'recipe_id':a,'servings':2},TODAY,2)

@@ -16,6 +16,8 @@ Eine lokale Custom Integration mit eigener Dashboard-Karte. Kein zusätzlicher S
 - Lokale Speicherung in Home Assistant, einschließlich Häkchen und Plan; Aktualisierung um lokale Mitternacht.
 - Gleichzeitiges Bearbeiten wird durch Revisionen geprüft; fehlgeschlagenes Speichern veröffentlicht keine ungesicherten Änderungen.
 - Mealprep: einmal kochen, Reste an anderen Tagen einplanen, Gerichte als gekocht abhaken.
+- Vorschläge für die freien Plätze einer Woche: länger nicht Gekochtes und Favoriten zuerst, unter der Woche eher schnelle Gerichte.
+- Entfernen und Löschen ohne Rückfrage, dafür mit **Rückgängig**.
 - Rezepte aus bis zu drei Screenshots importieren; die Texterkennung läuft lokal.
 - Kategorien und Tags für Rezepte, automatisch „vegetarisch“ und „schnell“, Filter in Rezeptliste und Rezeptwahl.
 - Optionales Nährwertmodul: Kalorien und Makros pro Portion, Zuordnung einmal pro Zutat für alle Rezepte, eine Suche für Lebensmittel (Bundeslebensmittelschlüssel) und Supermarktprodukte, Barcode-Scan, fehlende Produkte bei Open Food Facts eintragen.
@@ -33,7 +35,7 @@ Konfigurieren**. Danach gibt es zwei Stellen:
   **Übernehmen** gilt die Zuordnung für alle Rezepte mit dieser Zutat. Mit
   **Ändern** suchst du selbst, scannst einen Barcode oder markierst die Zutat
   als **zählt nicht**. Gewürze, Salz und Wasser sind von Anfang an so markiert.
-- **Mengen & Nährwerte** (an jeder Rezeptkarte und in den Rezeptdetails): eine
+- **Mengen & Nährwerte** (in den Rezeptdetails): eine
   kompakte Tabelle mit Menge und Einheit pro Zutat. Daneben steht, was noch fehlt:
   Menge, Zuordnung oder Gewicht. Ein Speichern übernimmt Mengen und neue
   Zuordnungen gemeinsam.
@@ -114,6 +116,7 @@ Die mitgelieferte ZXing-Bibliothek und ihre Lizenztexte liegen in
 ![Wochenplan im dunklen Theme](docs/images/dunkel.png)
 ![Rezeptwahl aus einem freien Platz im Wochenplan](docs/images/rezeptwahl.png)
 ![Aktionsmenü eines Gerichts mit Mealprep und Resten](docs/images/mealprep.png)
+![Vorschläge für die freien Plätze einer Woche](docs/images/vorschlaege.png)
 ![Zutaten & Nährwerte: jede Zutat einmal zuordnen](docs/images/zutaten-naehrwerte.png)
 ![Eine Suche für Lebensmittel und Produkte, daneben Scannen](docs/images/suche.png)
 ![Mengen & Nährwerte eines Rezepts mit Status je Zutat](docs/images/mengen-naehrwerte.png)
@@ -126,6 +129,12 @@ erzeugt sie mit dem aktuellen Stand neu (benötigt Node.js und Playwright mit Ch
 
 Die Suche unter **Rezepte** findet Namen, Zutaten, Kategorien und Tags. Mit
 **★ Favorit** markierst du ein Rezept; **Nur Favoriten** schränkt die Ansicht ein.
+
+Eine Karte zeigt Bild, Name, Dauer und Tags. Ein Tipp auf den Namen oder das
+Buchsymbol öffnet die Rezeptdetails mit Zutaten, Zubereitung, Nährwerten und den
+Knöpfen **Einplanen**, **Bearbeiten** und **Mengen & Nährwerte**. Gelöscht wird
+im Editor mit **Rezept löschen**. Danach erscheint unten **Rückgängig**. Ein
+eingeplantes Rezept lässt sich erst löschen, wenn es aus dem Plan entfernt ist.
 
 ### Kategorien und Tags
 
@@ -144,7 +153,8 @@ Zwei Tags vergibt Essensplan selbst, ohne sie zu speichern:
 
 Die Karten zeigen Kategorie, Tags und automatische Tags als Chips. Über der Liste
 filtern Chips nach Kategorie (eine zur Zeit) und Tags (alle gewählten müssen
-passen). In der Rezeptwahl des Wochenplans stehen Kategorien und Tags in der
+passen). In der Rezeptwahl des Wochenplans grenzen **★ Favoriten**, **⏱ bis 30 Min.**
+und **🌱 vegetarisch** mit einem Tipp ein; Kategorien und übrige Tags stehen in einer
 Auswahlliste.
 
 ![Rezeptübersicht mit Kategorie- und Tag-Filter](docs/images/rezepte-tags.png)
@@ -179,10 +189,26 @@ Einplanen braucht zwei Tipps:
 
 Geplant wird mit den Grundportionen des Rezepts. Portionen und Mealprep änderst du
 danach mit einem Tipp auf das Gericht, oder vorher über **Mehr Optionen** (Datum, Platz,
-Portionen, Mealprep, Ersetzen eines belegten Platzes). Die Auswahl lässt sich auf
-Favoriten, **Zuletzt gekocht**, eine Kategorie oder einen Tag einschränken; auf dem
-Handy öffnet sich die Tastatur erst, wenn du ins Suchfeld tippst. Die Einkaufsliste
-wird neu berechnet; ihre Woche ändert sich dadurch nicht.
+Portionen, Mealprep, Ersetzen eines belegten Platzes). Jede Kachel zeigt Dauer und
+wann das Gericht zuletzt gekocht wurde. Sortieren lässt sich nach **Favoriten zuerst**,
+**Lange nicht gekocht**, **Zuletzt gekocht** oder **A–Z**; Filter und Sortierung
+bleiben bis zum Neuladen der Seite. Auf dem Handy öffnet sich die Tastatur erst,
+wenn du ins Suchfeld tippst. Die Einkaufsliste wird neu berechnet; ihre Woche
+ändert sich dadurch nicht.
+
+**✨ Vorschläge für freie Plätze** im Wochenplan füllt die freien Plätze der
+angezeigten Woche ab heute. Gewählt werden zuerst Gerichte, die lange nicht gekocht
+wurden, und Favoriten; gut bewertete Gerichte rücken nach vorn. Von Montag bis
+Freitag kommen schnelle Gerichte (bis 30 Minuten) nach vorn, lange (über 45
+Minuten) nach hinten. Ein Gericht, das drei Tage davor oder danach schon geplant
+ist, wird nicht vorgeschlagen; innerhalb einer Woche rückt es nach hinten. Jeden
+Vorschlag kannst du abwählen oder mit **↻ Anderes** tauschen. **Einplanen**
+übernimmt alle gewählten Vorschläge mit den Grundportionen in einem Schritt.
+
+Ein Gericht aus dem Plan entfernen, ein Rezept löschen oder Vorschläge einplanen
+geschieht ohne Rückfrage. Danach steht unten für 10 Sekunden **Rückgängig** bereit.
+Das geht, bis sich danach etwas anderes ändert, auch auf einem anderen Gerät, und
+nur bis Home Assistant neu startet.
 
 Am Kochplatz stehen die noch unverplanten Portionen und **Reste einplanen**.
 Mit **Als gekocht markieren** bestätigst du ab dem Kochtag die Zubereitung.
@@ -468,7 +494,7 @@ Das Layout reagiert auf schmale Displays. Ein vollständiger Wochenplan oder lan
 
 ```sh
 python -m unittest discover -s tests -v
-node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs tests/cook-unit.cjs
+node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs tests/cook-unit.cjs tests/plan-unit.cjs
 node --check custom_components/essensplan/frontend/essensplan-card.js
 node --check custom_components/essensplan/frontend/card/*.mjs
 ```
