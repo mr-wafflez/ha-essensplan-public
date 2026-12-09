@@ -157,6 +157,18 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
   await page.waitForTimeout(300);
   await shot('heute.png', card, 640, 10);
 
+  // Shopping list grouped by supermarket section, two items already checked.
+  await page.evaluate(() => {
+    window.fullShopping = card.data.shopping;
+    const seen = {};
+    card.data.shopping = structuredClone(card.data.shopping).filter(item => (seen[item.section] = (seen[item.section] || 0) + 1) <= 1);
+    card.data.shopping.slice(0, 2).forEach(item => { item.completed = true; });
+    card._showDone = true; card._mode = 'shopping'; card.render();
+  });
+  await card.locator('h3.shop-section').first().waitFor();
+  await shot('einkauf.png', card, 1100, 10);
+  await page.evaluate(() => { card.data.shopping = window.fullShopping; card._showDone = false; });
+
   // Cooking mode: preparation with a missing ingredient, then a step with its timer, upright and on a tablet.
   await page.evaluate(id => { card._mode = 'recipes'; card.render(); }, ids['Linsensuppe']);
   await card.locator(`[data-recipe="${ids['Linsensuppe']}"]`).click();

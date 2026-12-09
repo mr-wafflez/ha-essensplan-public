@@ -8,6 +8,7 @@
         "data": {
           "nutrition_enabled": "Nährwertmodul aktivieren",
           "meals_per_day": "Gerichte pro Tag",
+          "meal_names": "Namen der Gerichte (optional)",
           "sync_enabled": "Einkaufsliste synchronisieren",
           "sync_target": "Ziel-Einkaufsliste",
           "off_user": "Open-Food-Facts-Benutzername (zum Eintragen von Produkten)",
@@ -16,7 +17,8 @@
           "cook_notify": "Benachrichtigen, wenn ein Kochtimer abläuft"
         },
         "data_description": {
-          "cook_notify": "Optional. Ohne Auswahl klingelt der Timer nur im geöffneten Kochmodus. Außerdem gibt es das Ereignis essensplan_timer_finished für eigene Automationen."
+          "cook_notify": "Optional. Ohne Auswahl klingelt der Timer nur im geöffneten Kochmodus. Außerdem gibt es das Ereignis essensplan_timer_finished für eigene Automationen.",
+          "meal_names": "Mit Komma getrennt in der Reihenfolge der Plätze, z. B. „Mittag, Abend“. Leer lassen zeigt „Gericht 1“, „Gericht 2“ …"
         }
       }
     },
@@ -25,7 +27,8 @@
       "missing_target": "Wähle eine Ziel-Einkaufsliste, um die Synchronisation einzuschalten.",
       "unsupported_target": "Wähle eine andere To-do-Liste, die Hinzufügen, Ändern und Entfernen unterstützt. Die generierte Essensplan-Liste kann nicht ihr eigenes Ziel sein.",
       "off_user_not_email": "Bitte den Benutzernamen angeben, nicht die E-Mail-Adresse.",
-      "off_password_missing": "Bitte das Passwort des Open-Food-Facts-Kontos eingeben."
+      "off_password_missing": "Bitte das Passwort des Open-Food-Facts-Kontos eingeben.",
+      "invalid_meal_names": "Höchstens 6 Namen mit je bis zu 30 Zeichen, mit Komma getrennt."
     }
   },
   "config": {

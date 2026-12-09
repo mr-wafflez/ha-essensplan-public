@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.25.0
+
+- **Einkaufsliste nach Abteilungen:** Die Einträge sind nach Supermarkt-Abteilungen sortiert (Obst & Gemüse, Brot & Backwaren, Fleisch & Fisch, Kühlregal, Nudeln/Reis/Vorrat, Konserven & Soßen, Gewürze & Öl, Tiefkühl, Sonstiges). Abgehakte Einträge wandern zusammengeklappt unter **Erledigt** ans Ende.
+- **Kompakter Wochenplan:** Freie Plätze sind nur noch eine schmale Zeile mit **＋**, damit die Woche auf einen Blick passt.
+- **Kochen direkt aus „Heute“:** Jede Heute-Kachel hat einen Knopf **👩‍🍳 Kochen**, der gleich den Kochmodus öffnet. Ohne Bild ist die Kachel niedriger. Das lange Drücken auf eine Kachel (öffnete den Wochenplan) entfällt; der Wochenplan ist über die Navigation erreichbar.
+- **Namen für die Gerichte:** In den Optionen der Integration kannst du den Plätzen eines Tages Namen geben, z. B. „Mittag, Abend“. Sie erscheinen statt „Gericht 1“ und „Gericht 2“ überall in der Karte.
+- **Zutatenkatalog:** Der Knopf und Dialog „Zutaten & Nährwerte“ in der Rezeptansicht heißen jetzt **Zutatenkatalog**.
+
 ## 0.24.0
 
 - **Vorschläge für die Woche:** Im Wochenplan füllt **✨ Vorschläge für freie Plätze** die freien Plätze ab heute. Länger nicht gekochte Gerichte und Favoriten kommen zuerst, unter der Woche eher schnelle. Jeden Vorschlag kannst du abwählen oder tauschen; eingeplant wird in einem Schritt.

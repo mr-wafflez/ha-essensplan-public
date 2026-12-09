@@ -7,10 +7,11 @@ export const planMethods = {
     const stamp = this.data.today, count = this.slotCount(stamp);
     return `<div class="meals">${Array.from({length:count},(_,slot)=>{
       const {meal, recipe} = this.recipeFor(stamp, slot);
-      return `<button class="tile" id="${slot ? `today-${slot}` : 'today'}" data-today-slot="${slot}" aria-label="Gericht ${slot+1}: ${esc(recipe?.name || 'Heute noch nichts geplant')}. ${recipe ? 'Tippen für Rezept, gedrückt halten für Wochenplan.' : 'Tippen, um ein Gericht auszuwählen.'}">
+      const cook = recipe && (recipe.steps?.length || recipe.ingredients?.length);
+      return `<div class="today-meal"><button class="tile" id="${slot ? `today-${slot}` : 'today'}" data-today-slot="${slot}" aria-label="${esc(this.slotName(slot))}: ${esc(recipe?.name || 'Heute noch nichts geplant')}. ${recipe ? 'Tippen für das Rezept.' : 'Tippen, um ein Gericht auszuwählen.'}">
       <span class="tile-media${recipe?.image?'':' empty'}" aria-hidden="true">${recipe?.image ? `<img class="hero" alt="" src="${esc(recipe.image)}">` : '<span class="emoji">🍽️</span>'}</span>
-      <span class="tile-text"><small>${esc(this.config.title || 'Heute auf dem Tisch')} · ${esc(labelDate(stamp))}${count>1?` · Gericht ${slot+1}`:''}</small>
-      <strong>${esc(recipe?.name || 'Noch nichts geplant')}</strong>${meal ? `<small>${esc(meal.servings)} Portionen${meal.prepared_from?' · '+esc(this.prepLabel(meal.prepared_from)):''}</small>` : ''}<span class="cta">${meal ? 'Rezept öffnen ›' : 'Gericht auswählen ›'}</span></span></button>`;
+      <span class="tile-text"><small>${esc(this.config.title || 'Heute auf dem Tisch')} · ${esc(labelDate(stamp))}${count>1?` · ${esc(this.slotName(slot))}`:''}</small>
+      <strong>${esc(recipe?.name || 'Noch nichts geplant')}</strong>${meal ? `<small>${esc(meal.servings)} Portionen${meal.prepared_from?' · '+esc(this.prepLabel(meal.prepared_from)):''}</small>` : ''}<span class="cta">${meal ? 'Rezept öffnen ›' : 'Gericht auswählen ›'}</span></span></button>${cook?`<button type="button" class="tile-cook" data-cook-today="${slot}" aria-label="${esc(recipe.name)} jetzt kochen">👩‍🍳 Kochen</button>`:''}</div>`;
     }).join('')}</div>`;
   },
   prepLabel(source) {
@@ -40,7 +41,7 @@ export const planMethods = {
     const sorts=[['favorites','Favoriten zuerst'],['oldest','Lange nicht gekocht'],['recent','Zuletzt gekocht'],['name','A–Z']];
     // No autofocus on the search: on phones it would open the keyboard over the recipes.
     const dialog=this.makeDialog({className:'sheet',labelledBy:'picker-title',trigger,html:`<div class="sheet-head"><h2 id="picker-title" tabindex="-1" autofocus>Rezept auswählen</h2><button type="button" data-close aria-label="Schließen">✕</button></div>
-      <p class="sheet-sub">${esc(labelDate(date))} · Gericht ${slot+1}</p>
+      <p class="sheet-sub">${esc(labelDate(date))} · ${esc(this.slotName(slot))}</p>
       <label>Rezepte oder Zutaten suchen<input type="search"></label>
       ${chips.length?`<div class="tag-filter picker-chips" role="group" aria-label="Rezepte eingrenzen">${chips.map(chip=>
         `<button type="button" data-chip="${esc(chip.key)}" aria-pressed="${prefs.chips.includes(chip.key)}">${esc(chip.label)}</button>`).join('')}</div>`:''}
@@ -161,7 +162,7 @@ export const planMethods = {
     const missing=chosen.filter(id=>id===null).length;
     const draw=()=>{
       list.innerHTML=places.map(({date,slot},i)=>{
-        const r=this.data.recipes[chosen[i]], where=`${short(date)}${this.slotCount(date)>1?` · Gericht ${slot+1}`:''}`;
+        const r=this.data.recipes[chosen[i]], where=`${short(date)}${this.slotCount(date)>1?` · ${esc(this.slotName(slot))}`:''}`;
         if (!r) return '';
         return `<div class="suggest-row"><label class="check"><input type="checkbox" data-keep="${i}"${keep[i]?' checked':''}>
           <img class="thumb" alt="" loading="lazy" src="${esc(r.image || asset('recipe-placeholder.svg'))}"><span class="slot-text"><small>${esc(where)}</small><strong>${r.favorite?'★ ':''}${esc(r.name)}</strong>
@@ -217,17 +218,19 @@ export const planMethods = {
       ${Array.from({length:7},(_,i)=>{const stamp=offsetDay(this.week,i),count=this.slotCount(stamp);
         return `<section class="day ${stamp===this.data.today?'today':''}" data-date="${stamp}"><div class="day-head"><strong>${esc(labelDate(stamp))}</strong>${stamp===this.data.today?'<span class="badge">Heute</span>':''}</div>
         ${Array.from({length:count},(_,slot)=>this.slotHTML(stamp,slot,count)).join('')}</section>`;}).join('')}
-      <p class="hint">Tippe auf ein Gericht, um es zu ändern, oder auf einen freien Platz, um ein Rezept zu wählen. Änderungen gelten sofort. Die Einkaufsliste bleibt auf ihrer Woche, bis du sie umstellst.</p>
+      <p class="hint">Tippe auf ein Gericht, um es zu ändern, oder auf <b>＋</b>, um ein Rezept zu wählen. Änderungen gelten sofort. Die Einkaufsliste bleibt auf ihrer Woche, bis du sie umstellst.</p>
       <div class="actions"><button type="button" data-act="shopping-week">Einkaufsliste für diese Woche anzeigen</button></div>
       <p class="hint">Gerichte pro Tag: ${this.data.meals_per_day || 1}. Änderbar unter Einstellungen → Geräte & Dienste → Essensplan → Konfigurieren (1–6). Bereits belegte zusätzliche Plätze bleiben erhalten.</p>`;
   },
   slotHTML(stamp, slot, count) {
     const {meal, recipe} = this.recipeFor(stamp, slot);
-    const label = `Gericht ${slot+1} am ${labelDate(stamp)}`;
-    const title = count > 1 ? `<small>Gericht ${slot+1}</small>` : '';
+    const label = `${esc(this.slotName(slot))} am ${labelDate(stamp)}`;
+    const title = count > 1 ? `<small>${esc(this.slotName(slot))}</small>` : '';
     if (!meal || !recipe) {
       const can = Object.keys(this.data.recipes).length > 0;
-      return `<div class="slot empty"><button type="button" class="slot-main" data-slot-open="${stamp}" data-slot="${slot}" aria-label="${esc(label)}: noch offen${can?'. Rezept auswählen':''}"${can?'':' disabled'}>${title}<strong>Noch offen</strong><small>${can?'Tippen, um ein Rezept zu wählen':'Noch keine Rezepte vorhanden'}</small></button></div>`;
+      // A free place is one slim line; the planned dishes carry the week.
+      const what = count > 1 || this.data.meal_names?.[slot] ? this.slotName(slot) : 'Gericht';
+      return `<div class="slot empty"><button type="button" class="slot-main" data-slot-open="${stamp}" data-slot="${slot}" aria-label="${esc(label)}: noch offen${can?'. Rezept auswählen':''}"${can?'':' disabled'}><span aria-hidden="true">＋</span> ${esc(what)}</button></div>`;
     }
     const spare = meal.cook_servings ? this.sparePortions(stamp, slot, meal) : 0;
     const notes = [`${pretty(Number(meal.servings))} Portionen`];
@@ -245,7 +248,7 @@ export const planMethods = {
     const spare = meal.cook_servings ? this.sparePortions(date, slot, meal) : 0;
     const canCook = !meal.prepared_from && date <= this.data.today;
     const dialog = this.makeDialog({labelledBy: 'slot-title', trigger, html: `<h2 id="slot-title">${esc(recipe.name)}</h2>
-      <p class="muted">${esc(labelDate(date))}${this.slotCount(date)>1?` · Gericht ${slot+1}`:''} · ${esc(pretty(Number(meal.servings)))} Portionen</p>
+      <p class="muted">${esc(labelDate(date))}${this.slotCount(date)>1?` · ${esc(this.slotName(slot))}`:''} · ${esc(pretty(Number(meal.servings)))} Portionen</p>
       <div class="picker-list">
         <button type="button" data-slot-action="view">Rezept ansehen</button>
         <button type="button" data-slot-action="edit">Portionen und Mealprep ändern</button>
@@ -303,7 +306,7 @@ export const planMethods = {
     const back = '<div class="actions back-row"><button type="button" data-back>← Zurück</button></div>';
     const {stamp, slot, meal, direct, r, servings, base, portions, factor} = this.detailContext();
     if (!r) return `${back}<h2>Noch kein Gericht geplant</h2><p>Wähle im Wochenplan ein Rezept aus.</p>`;
-    return `${back}${r.image?`<img class="hero" src="${esc(r.image)}" alt="${esc(r.name)}">`:''}<h2>${esc(r.name)}</h2><p class="muted">${pretty(servings)} Portionen geplant${direct?'':` · ${esc(labelDate(stamp))}${this.slotCount(stamp)>1?` · Gericht ${slot+1}`:''}`}</p>
+    return `${back}${r.image?`<img class="hero" src="${esc(r.image)}" alt="${esc(r.name)}">`:''}<h2>${esc(r.name)}</h2><p class="muted">${pretty(servings)} Portionen geplant${direct?'':` · ${esc(labelDate(stamp))}${this.slotCount(stamp)>1?` · ${esc(this.slotName(slot))}`:''}`}</p>
       ${meal?.prepared_from&&!direct?`<p>${esc(this.prepLabel(meal.prepared_from))}.</p>`:meal?.cook_servings&&!direct?`<p>Kochmenge: insgesamt ${esc(meal.cook_servings)} Portionen.</p>`:''}
       <div class="cook-bar">${this.portionHTML(portions, base)}<button type="button" class="primary" data-cook${r.steps.length||r.ingredients.length?'':' disabled'}>👩‍🍳 Kochmodus</button></div>
       ${r.note?`<p class="cook-note">📝 <b>Notiz:</b> ${esc(r.note)}</p>`:''}

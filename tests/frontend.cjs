@@ -350,8 +350,13 @@ const assert = require('node:assert/strict');
  await card.locator('#today').waitFor();
  await card.locator('#today').click();
  await card.locator('[data-mode="today"]').click();
- const box=await card.locator('#today').boundingBox();
- await page.mouse.move(box.x+20,box.y+20);await page.mouse.down();await page.waitForTimeout(700);await page.mouse.up();
+ // "Kochen" on the today tile goes straight to the cooking mode of that dish.
+ await card.locator('[data-cook-today="0"]').click();
+ await card.locator('dialog.cook .cook-body').waitFor();
+ assert.match(await card.locator('dialog.cook').getAttribute('aria-label'),/Hähnchen-Curry/);
+ await card.locator('dialog.cook [data-cook-close]').click();
+ await card.locator('dialog.cook').waitFor({state:'detached'});
+ await card.locator('[data-mode="week"]').click();
  assert.equal(await card.locator('h2').innerText(),'Wochenplan');
  assert.equal(await card.locator('nav [data-mode="week"]').getAttribute('aria-current'),'page');
  assert.equal(await card.locator('.day').count(),7);
@@ -423,6 +428,7 @@ const assert = require('node:assert/strict');
  await card.locator('dialog [data-close]').last().click();
  await card.locator('dialog').waitFor({state:'detached'});
  // The household ingredient list: one row per ingredient, suggestions, spices hidden under "Offen".
+ assert.equal(await card.locator('[data-ingredients]').innerText(),'Zutatenkatalog');
  await card.locator('[data-ingredients]').click();
  const nutritionDialog=card.locator('dialog');
  await nutritionDialog.getByText('Vorschlag: Hähnchen Brust, roh',{exact:false}).first().waitFor();
@@ -772,6 +778,17 @@ const assert = require('node:assert/strict');
  await card.locator('#shopping-unit').selectOption('stück');
  await card.locator('dialog [type=submit]').click();
  assert.match(await card.locator('[data-check="s2"]').locator('..').innerText(),/2 stück Paprika/);
+ // Grouped by supermarket section; checked items fold away under "Erledigt".
+ await page.evaluate(()=>{
+  state.shopping=[{uid:'g1',summary:'2 Zwiebeln',section:'Obst & Gemüse',completed:false},
+   {uid:'g2',summary:'200 g Feta',section:'Kühlregal',completed:false},
+   {uid:'g3',summary:'1 Gurke',section:'Obst & Gemüse',completed:true}];
+  card.data=structuredClone(state);card.render();
+ });
+ assert.deepEqual(await card.locator('h3.shop-section').allTextContents(),['Obst & Gemüse 1','Kühlregal 1']);
+ assert.equal(await card.locator('details.shop-done summary').innerText(),'Erledigt (1)');
+ assert.equal(await card.locator('details.shop-done [data-check="g3"]').count(),1);
+ assert.equal(await card.locator('details.shop-done').evaluate(d=>d.open),false);
  // Route navigation retains the chosen date and uses real HA location changes.
  await page.evaluate(()=>{card.setConfig({mode:'today',detail_path:'/lovelace/rezept',week_path:'/lovelace/essen'});card._mode=null;card.render();});
  await card.locator('#today').click();assert.match(page.url(),/\/lovelace\/rezept\?meal_date=2026-10-15&from=today$/);
@@ -796,6 +813,11 @@ const assert = require('node:assert/strict');
  assert.match(await card.locator('ul').innerText(),/300 g Tomaten/);
  await card.locator('[data-mode="week"]').click();
  assert.equal(await card.locator('.slot').count(),14);
+ // Empty places are slim "＋" buttons named after the slot.
+ assert.match(await card.locator('[data-slot-open="2026-10-16"][data-slot="0"]').innerText(),/＋\s*Gericht 1/);
+ await page.evaluate(()=>{state.meal_names=['Mittag','Abend'];card.data=structuredClone(state);card.render();});
+ assert.match(await card.locator('[data-slot-open="2026-10-16"][data-slot="1"]').innerText(),/＋\s*Abend/);
+ await page.evaluate(()=>{delete state.meal_names;card.data=structuredClone(state);card.render();});
  assert.equal(await card.locator('form, select, input[type=number]').count(),0);
  const pick=card.locator('[data-slot-open="2026-10-16"][data-slot="1"]');
  const slotSheet=(date,slot)=>card.locator(`[data-slot-open="${date}"][data-slot="${slot}"]`);
@@ -1041,6 +1063,6 @@ const assert = require('node:assert/strict');
  await page.goBack();
  await card.locator('[data-mode="week"][aria-current=page]').waitFor();
  assert.deepEqual(errors,[]);
- console.log('PASS: one navigation, back button, tap, long press, week tiles and action sheet, scaled ingredients, portion change, own ingredient amounts and cooking mode, recipe creation, checklist, escaping; two meals, conflict protection, replace and remove one slot, slot-specific detail URLs with origin tab, retained meals after reducing count, failed save/retry, mobile width; slim recipe cards, delete in the editor, undo, picker chips and sorting, week suggestions.');
+ console.log('PASS: one navigation, back button, tap, cook from today, week tiles and action sheet, scaled ingredients, portion change, own ingredient amounts and cooking mode, recipe creation, checklist, escaping; two meals, conflict protection, replace and remove one slot, slot-specific detail URLs with origin tab, retained meals after reducing count, failed save/retry, mobile width; slim recipe cards, delete in the editor, undo, picker chips and sorting, week suggestions; shopping sections and folded checked items, slot names, slim empty places.');
  } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1;});

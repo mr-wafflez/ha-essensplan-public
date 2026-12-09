@@ -8,6 +8,7 @@
         "data": {
           "nutrition_enabled": "Enable nutrition module",
           "meals_per_day": "Dishes per day",
+          "meal_names": "Dish names (optional)",
           "sync_enabled": "Sync shopping list",
           "sync_target": "Target shopping list",
           "off_user": "Open Food Facts user name (to contribute products)",
@@ -16,7 +17,8 @@
           "cook_notify": "Notify when a kitchen timer finishes"
         },
         "data_description": {
-          "cook_notify": "Optional. Without a choice the timer only rings in the open cooking mode. The event essensplan_timer_finished is fired for your own automations."
+          "cook_notify": "Optional. Without a choice the timer only rings in the open cooking mode. The event essensplan_timer_finished is fired for your own automations.",
+          "meal_names": "Comma-separated in slot order, e.g. \"Lunch, Dinner\". Leave empty for \"Gericht 1\", \"Gericht 2\" …"
         }
       }
     },
@@ -25,7 +27,8 @@
       "missing_target": "Select a target shopping list to enable sync.",
       "unsupported_target": "Select another to-do list that supports adding, updating and deleting items. The generated Meal Planner list cannot be used as its own target.",
       "off_user_not_email": "Enter the user name, not the email address.",
-      "off_password_missing": "Enter the password of the Open Food Facts account."
+      "off_password_missing": "Enter the password of the Open Food Facts account.",
+      "invalid_meal_names": "At most 6 names of up to 30 characters each, separated by commas."
     }
   },
   "config": {

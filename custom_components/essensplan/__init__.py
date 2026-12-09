@@ -11,8 +11,8 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import (CONF_COOK_NOTIFY, CONF_MEALS_PER_DAY, CONF_NUTRITION_ENABLED, CONF_OFF_PASSWORD, CONF_OFF_STAGING, CONF_OFF_USER,
-                    DEFAULT_MEALS_PER_DAY, DOMAIN, PLATFORMS)
+from .const import (CONF_COOK_NOTIFY, CONF_MEAL_NAMES, CONF_MEALS_PER_DAY, CONF_NUTRITION_ENABLED, CONF_OFF_PASSWORD, CONF_OFF_STAGING, CONF_OFF_USER,
+                    DEFAULT_MEALS_PER_DAY, DOMAIN, PLATFORMS, parse_meal_names)
 from .listeners import Listeners
 from .model import (CATEGORIES, NUTRITION_OPERATIONS, OPERATIONS, UNDOABLE_OPERATIONS, auto_tags, initial_state, mutate, normalize_state,
                     shopping, shopping_week)
@@ -26,9 +26,10 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class Planner(Listeners):
-    def __init__(self, hass, meals_per_day=DEFAULT_MEALS_PER_DAY, *, nutrition_enabled=False):
+    def __init__(self, hass, meals_per_day=DEFAULT_MEALS_PER_DAY, *, nutrition_enabled=False, meal_names=()):
         self.hass = hass
         self.meals_per_day = meals_per_day
+        self.meal_names = list(meal_names)
         self.nutrition_enabled = nutrition_enabled
         self.products = None
         self.store = Store(hass, 1, DOMAIN)
@@ -68,7 +69,7 @@ class Planner(Listeners):
         """Everything a card shows. The state is replaced, never changed in place, so no copy is needed."""
         today = self.today()
         products = self.products
-        return {**self.state, **self._computed(), 'meals_per_day': self.meals_per_day,
+        return {**self.state, **self._computed(), 'meals_per_day': self.meals_per_day, 'meal_names': self.meal_names,
                 'modules': {'nutrition': self.nutrition_enabled,
                             'contribute': bool(self.nutrition_enabled and products and products.can_contribute),
                             'contribute_test_server': bool(products and products.auth is not None)},
@@ -125,6 +126,7 @@ async def async_setup_entry(hass, entry):
         hass,
         entry.options.get(CONF_MEALS_PER_DAY, DEFAULT_MEALS_PER_DAY),
         nutrition_enabled=entry.options.get(CONF_NUTRITION_ENABLED, False),
+        meal_names=parse_meal_names(entry.options.get(CONF_MEAL_NAMES)) or (),
     )
     if planner.nutrition_enabled:
         await hass.async_add_executor_job(search_index)

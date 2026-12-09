@@ -32,6 +32,7 @@ const CLICK_ACTIONS = {
   cook(el) { this.openCookMode(el); },
   recipe(el,id) { this.openRecipeDialog(id,el); },
   'recipe-open'(el,id) { this.openRecipeDialog(id,el); },
+  'cook-today'(el,slot) { this._recipeId=null; this.navigate('detail',this.data.today,Number(slot),{cook:true}); },
   ingredients(el) { this.openIngredients(el); },
   schedule(el,id) { this.openQuickSchedule(id,el); },
   'shopping-shift'(el,days) {
@@ -118,7 +119,7 @@ class EssensplanCard extends HTMLElement {
     this.cookSubscribe();
   }
   disconnectedCallback() {
-    clearInterval(this._interval); clearTimeout(this._hold); clearTimeout(this._undoTimer);
+    clearInterval(this._interval); clearTimeout(this._undoTimer);
     const unsubscribe=this._unsubscribe; this._unsubscribe=null;
     Promise.resolve().then(()=>unsubscribe?.()).catch(()=>{});
     this.cookUnsubscribe();
@@ -169,7 +170,7 @@ class EssensplanCard extends HTMLElement {
     const stamp = this._selectedDate || params.get('meal_date') || this.data?.today;
     return stamp === this.data?.today ? 'today' : 'week';
   }
-  navigate(mode, stamp, slot = 0) {
+  navigate(mode, stamp, slot = 0, {cook = false} = {}) {
     const current = this._mode || this.config.mode;
     if (mode === 'detail' && current !== 'detail') this._backMode = current;
     if (mode === 'week' && this.data) this.week = monday(stamp || this.data.today);
@@ -180,11 +181,14 @@ class EssensplanCard extends HTMLElement {
       if (stamp) url.searchParams.set('meal_date', stamp);
       if (mode === 'detail' && slot) url.searchParams.set('meal_slot', slot);
       if (mode === 'detail' && TAB_MODES.includes(current)) url.searchParams.set('from', current);
+      if (mode === 'detail' && cook) url.searchParams.set('cook', '1');
       if (url.pathname+url.search+url.hash === location.pathname+location.search+location.hash) return;
       history.pushState(null, '', url.pathname+url.search+url.hash);
       window.dispatchEvent(new CustomEvent('location-changed',{detail:{replace:false}}));
     } else {
       this._mode = mode; this._selectedDate = stamp; this._selectedSlot = slot; this.render();
+      const button = cook && this.shadowRoot.querySelector('[data-cook]:not([disabled])');
+      if (button) this.openCookMode(button);
     }
   }
   // Every dialog of the card. It replaces an open dialog of the same kind, appends itself and is
@@ -215,6 +219,8 @@ class EssensplanCard extends HTMLElement {
   }
   mealsFor(stamp) { return this.data.plan[stamp] || []; }
   slotCount(stamp) { return Math.max(this.data.meals_per_day || 1, this.mealsFor(stamp).length); }
+  // Names from the options ("Mittag, Abend"), else numbered.
+  slotName(slot) { return this.data?.meal_names?.[slot] || `Gericht ${slot+1}`; }
   recipeFor(stamp, slot = 0) {
     const meal = Number.isInteger(slot) && slot >= 0 ? this.mealsFor(stamp)[slot] : null;
     return {meal, recipe:this.data.recipes[meal?.recipe_id]};
@@ -312,31 +318,18 @@ class EssensplanCard extends HTMLElement {
     }
     this.bindRecipeImages(root);
     root.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>this.change('complete',{uid:el.dataset.check,completed:el.checked}));
+    root.querySelector('.shop-done')?.addEventListener('toggle',event=>{this._showDone=event.target.open;});
     // Don't replace a focused week selector or portion input on background updates.
     root.querySelectorAll('select,input').forEach(el=>{
       el.onfocus=()=>{this._isInteracting=true;};el.onblur=()=>{this._isInteracting=false;};
     });
     root.querySelectorAll('[data-today-slot]').forEach(tile=>{
       const slot=Number(tile.dataset.todaySlot);
-      let held=false, start;
-      const cancel=()=>{clearTimeout(this._hold);};
-      tile.onpointerdown=e=>{
-        if(e.button!==0)return;
-        held=false;start={x:e.clientX,y:e.clientY};
-        this._hold=setTimeout(()=>{held=true;this.navigate('week');},600);
-      };
-      tile.onpointermove=e=>{if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>12){cancel();held=true;}};
-      tile.onpointerup=cancel;tile.onpointercancel=()=>{cancel();held=true;};tile.onpointerleave=cancel;
-      tile.oncontextmenu=e=>e.preventDefault();
       tile.onclick=()=>{
-        cancel();
-        if(!held){
-          this._recipeId=null;
-          if(this.recipeFor(this.data.today,slot).recipe) this.navigate('detail',this.data.today,slot);
-          else if(Object.keys(this.data.recipes).length) this.openRecipePicker(this.data.today,slot,tile);
-          else this.navigate('recipes');
-        }
-        held=false;
+        this._recipeId=null;
+        if(this.recipeFor(this.data.today,slot).recipe) this.navigate('detail',this.data.today,slot);
+        else if(Object.keys(this.data.recipes).length) this.openRecipePicker(this.data.today,slot,tile);
+        else this.navigate('recipes');
       };
     });
   }

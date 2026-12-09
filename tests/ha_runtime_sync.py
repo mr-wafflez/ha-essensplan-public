@@ -270,6 +270,14 @@ async def verify(component):
         chosen = await flow.async_step_init({'meals_per_day': 2.0})
         assert chosen['data'] == {'sync_enabled': False, 'meals_per_day': 2, 'nutrition_enabled': False}
         assert type(chosen['data']['meals_per_day']) is int
+        named = await flow.async_step_init({'sync_enabled': False, 'meals_per_day': 2, 'meal_names': ' Mittag ,Abend, '})
+        assert named['data']['meal_names'] == 'Mittag, Abend', named
+        entry.options = named['data']
+        assert (await flow.async_step_init({'sync_enabled': False}))['data']['meal_names'] == 'Mittag, Abend'
+        too_long = await flow.async_step_init({'sync_enabled': False, 'meal_names': 'x' * 31})
+        assert too_long['errors']['meal_names'] == 'invalid_meal_names'
+        unnamed = await flow.async_step_init({'sync_enabled': False, 'meal_names': ''})
+        assert 'meal_names' not in unnamed['data']
         entry.options = {'sync_target': target_id, 'sync_enabled': True, 'meals_per_day': 3}
         retained_count = await flow.async_step_init({'sync_enabled': False})
         assert retained_count['data']['meals_per_day'] == 3 and retained_count['data']['sync_target'] == target_id
@@ -293,7 +301,7 @@ async def verify(component):
         assert missing['errors']['off_password'] == 'off_password_missing'
         await target.async_remove()
         await hass.async_block_till_done()
-        print('PASS: real HA todo services, sync checks and failures; multiple dishes, combined ingredient export, storage/reload, sensor slots, failed save atomicity, stale revisions, real number options selector and validation, retained count/target and sync toggle behavior')
+        print('PASS: real HA todo services, sync checks and failures; multiple dishes, combined ingredient export, storage/reload, sensor slots, failed save atomicity, stale revisions, real number options selector and validation, retained count/target and sync toggle behavior, meal names')
 
 
 if __name__ == '__main__':

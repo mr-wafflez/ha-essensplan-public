@@ -396,11 +396,11 @@ export const nutritionMethods = {
   },
   async openIngredients(trigger) {
     if (!this.data.modules?.nutrition || this._saving || !(await this.loadIngredients())) return;
-    const dialog=this.ingredientDialog('Zutaten & Nährwerte', trigger);
+    const dialog=this.ingredientDialog('Zutatenkatalog', trigger);
     const staged=new Map();
     let suggestions=new Map(), filter='open', query='', openKey=null, focusPanel=false;
     const entries=()=>this._ingredients?.ingredient_list || [];
-    dialog.innerHTML=`<h2>Zutaten &amp; Nährwerte</h2>
+    dialog.innerHTML=`<h2>Zutatenkatalog</h2>
       <p class="hint">Jede Zutat wird einmal zugeordnet und gilt dann in allen Rezepten. Häufige Zutaten stehen oben.</p>
       <p class="ing-summary" data-summary aria-live="polite"></p>
       <div class="row"><label style="flex:1">Zutat suchen<input type="search" data-filter-text placeholder="z. B. Zwiebel"></label>
