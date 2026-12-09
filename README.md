@@ -5,13 +5,13 @@ Eine lokale Custom Integration mit eigener Dashboard-Karte. Kein zusätzlicher S
 ## Funktionen
 
 - Rezepte als Karten anlegen, bearbeiten, ansehen und löschen; optional mit lokalem Bild.
-- 1 bis 6 Gerichte pro Tag einstellen, jedes mit eigenen Portionen planen und wochenweise blättern.
-- Tageskachel: Alle Gerichte des Tages sehen; Tippen/Klicken öffnet das jeweilige Rezept, 600 ms gedrückt halten öffnet den Wochenplan.
+- 1 bis 6 Gerichte pro Tag einstellen, auf Wunsch mit Namen wie „Mittag, Abend“, jedes mit eigenen Portionen planen und wochenweise blättern.
+- Tageskachel: Alle Gerichte des Tages sehen; Tippen/Klicken öffnet das jeweilige Rezept, **👩‍🍳 Kochen** startet gleich den Kochmodus.
 - Eine einzige Navigation oben in der Karte (Heute, Woche, Rezepte, Einkauf); Rezeptansichten haben einen Zurück-Button und führen zur Ausgangsansicht zurück.
 - Separate Dashboard-Unterseite für Zutaten und Zubereitung; alternativ innerhalb derselben Karte navigieren.
 - Kochmodus in den Rezeptdetails: Zutaten bereitlegen und abhaken, dann ein Zubereitungsschritt pro Bildschirm in großer Schrift mit den passenden Zutatenmengen. Der Fortschritt liegt in Home Assistant und erscheint auf allen Geräten; Timer aus dem Schritttext laufen in Home Assistant weiter, Sprachsteuerung über Assist, fehlende Zutaten auf die Einkaufsliste, mehrere Gerichte gleichzeitig, Notiz und Bewertung fürs nächste Mal.
 - Warmes, modernes Design mit großen Rezeptbildern, hell und dunkel passend zum HA-Theme; auf Wunsch mit den Farben des HA-Themes.
-- Zutaten automatisch zur eigenen nativen HA-To-do-Liste aggregieren und abhaken.
+- Zutaten automatisch zur eigenen nativen HA-To-do-Liste aggregieren und abhaken; in der Karte nach Supermarkt-Abteilungen sortiert, Erledigtes zusammengeklappt am Ende.
 - Tagesgericht als Sensor für andere Karten oder Automationen.
 - Lokale Speicherung in Home Assistant, einschließlich Häkchen und Plan; Aktualisierung um lokale Mitternacht.
 - Gleichzeitiges Bearbeiten wird durch Revisionen geprüft; fehlgeschlagenes Speichern veröffentlicht keine ungesicherten Änderungen.
@@ -29,7 +29,7 @@ Die Integration enthält ihre Dashboard-Karte bereits. Bei einer neuen Einrichtu
 Aktiviere das Modul unter **Einstellungen → Geräte & Dienste → Essensplan →
 Konfigurieren**. Danach gibt es zwei Stellen:
 
-- **Zutaten & Nährwerte** (oben unter **Rezepte**): Jede Zutat steht hier einmal,
+- **Zutatenkatalog** (oben unter **Rezepte**): Jede Zutat steht hier einmal,
   die häufigsten zuerst. Essensplan schlägt den passenden Eintrag aus dem
   Bundeslebensmittelschlüssel vor, bevorzugt rohe Grundzutaten. Mit
   **Übernehmen** gilt die Zuordnung für alle Rezepte mit dieser Zutat. Mit
@@ -117,7 +117,8 @@ Die mitgelieferte ZXing-Bibliothek und ihre Lizenztexte liegen in
 ![Rezeptwahl aus einem freien Platz im Wochenplan](docs/images/rezeptwahl.png)
 ![Aktionsmenü eines Gerichts mit Mealprep und Resten](docs/images/mealprep.png)
 ![Vorschläge für die freien Plätze einer Woche](docs/images/vorschlaege.png)
-![Zutaten & Nährwerte: jede Zutat einmal zuordnen](docs/images/zutaten-naehrwerte.png)
+![Einkaufsliste nach Supermarkt-Abteilungen, Erledigtes am Ende](docs/images/einkauf.png)
+![Zutatenkatalog: jede Zutat einmal zuordnen](docs/images/zutaten-naehrwerte.png)
 ![Eine Suche für Lebensmittel und Produkte, daneben Scannen](docs/images/suche.png)
 ![Mengen & Nährwerte eines Rezepts mit Status je Zutat](docs/images/mengen-naehrwerte.png)
 ![Lokaler Rezeptimport aus einem Screenshot mit Prüfhinweis](docs/images/screenshot-pruefung.png)
@@ -310,9 +311,9 @@ Um von einer anderen Dashboard-Karte direkt das heutige Rezept zu öffnen, navig
 
 ## Mehrere Gerichte pro Tag
 
-Unter **Einstellungen → Geräte & Dienste → Essensplan → Konfigurieren → Gerichte pro Tag** wählst du **1 bis 6**. Der Standard bleibt ein Gericht. Mit **2** kannst du zum Beispiel mittags einen Salat und abends ein Hauptgericht einplanen. Die Plätze heißen neutral „Gericht 1“, „Gericht 2“ usw.; feste Essenszeiten sind nicht vorgegeben.
+Unter **Einstellungen → Geräte & Dienste → Essensplan → Konfigurieren → Gerichte pro Tag** wählst du **1 bis 6**. Der Standard bleibt ein Gericht. Mit **2** kannst du zum Beispiel mittags einen Salat und abends ein Hauptgericht einplanen. Die Plätze heißen neutral „Gericht 1“, „Gericht 2“ usw. Unter **Namen der Gerichte** kannst du ihnen eigene Namen geben, durch Komma getrennt in der Reihenfolge der Plätze, z. B. „Mittag, Abend“ (höchstens 30 Zeichen pro Name). Ein leeres Feld stellt die neutralen Namen wieder her.
 
-Jeder Platz im Wochenplan ist eine eigene Kachel mit Gericht, Portionen und Status. Ein Tipp auf ein Gericht öffnet ein Aktionsmenü: Rezept ansehen, Portionen und Mealprep ändern, anderes Rezept wählen, Reste einplanen, als gekocht markieren oder aus dem Plan entfernen. Das Häkchen rechts markiert ein Gericht direkt als gekocht. Freie Plätze dürfen leer bleiben. „Aus dem Plan entfernen“ entfernt nur das gewählte Gericht und fragt vorher einmal nach. Alle geplanten Gerichte werden für die Einkaufsliste zusammengezählt, auch dasselbe Rezept an mehreren Plätzen oder Tagen. Tageskachel und Rezept-Links berücksichtigen den gewählten Platz.
+Jeder Platz im Wochenplan ist eine eigene Kachel mit Gericht, Portionen und Status. Ein Tipp auf ein Gericht öffnet ein Aktionsmenü: Rezept ansehen, Portionen und Mealprep ändern, anderes Rezept wählen, Reste einplanen, als gekocht markieren oder aus dem Plan entfernen. Das Häkchen rechts markiert ein Gericht direkt als gekocht. Freie Plätze dürfen leer bleiben; sie sind nur eine schmale Zeile mit **＋**, damit die Woche auf einen Blick passt. „Aus dem Plan entfernen“ entfernt nur das gewählte Gericht, sofort und mit **Rückgängig**. Alle geplanten Gerichte werden für die Einkaufsliste zusammengezählt, auch dasselbe Rezept an mehreren Plätzen oder Tagen. Tageskachel und Rezept-Links berücksichtigen den gewählten Platz.
 
 Wenn du die Anzahl verringerst, bleiben zusätzlich belegte Plätze sichtbar, bearbeitbar und in der Einkaufsliste enthalten, bis du sie ausdrücklich leerst. Änderungen gelten sofort, es gibt keine ungespeicherten Entwürfe mehr. Wurde der Plan zwischenzeitlich anderswo geändert, meldet der geöffnete Dialog das; öffne ihn dann erneut.
 
@@ -415,7 +416,7 @@ ohne diese Pfade wechseln weiterhin innerhalb der Karte. Bestehende
 3. Speichere das Rezept. Unter „Woche“ einen freien Platz antippen und das Rezept antippen – fertig. Die Anzahl der Plätze ist in den Integrationseinstellungen wählbar.
 4. Die Einkaufsliste zeigt die aktuelle Woche und wird bei jeder Änderung neu berechnet. Mit den Pfeilen in der Einkaufsliste wählst du eine spätere Woche, zum Beispiel wenn du am Wochenende für die nächste Woche einkaufst. Einplanen stellt sie nicht um.
 5. Ein Gericht antippen und „Aus dem Plan entfernen“ wählen entfernt nur das Gericht dieses Platzes.
-6. Tageskachel antippen: Zutaten und Zubereitung, mit Zurück-Button. Ist heute noch nichts geplant, öffnet sie die Rezeptauswahl. Gedrückt halten: Wochenplan.
+6. Tageskachel antippen: Zutaten und Zubereitung, mit Zurück-Button. **👩‍🍳 Kochen** auf der Kachel öffnet gleich den Kochmodus. Ist heute noch nichts geplant, öffnet sie die Rezeptauswahl.
 
 ### Beispiel: Hähnchen-Kokos-Curry, Grundrezept für 4 Portionen
 
@@ -459,6 +460,7 @@ Wie andere native HA-Bilder ist ein hochgeladenes Rezeptbild über seine zufäll
 - Haken gehören zu ihrer Woche. Wechselst du die Einkaufswoche und wieder zurück, sind sie noch da, solange in der Woche Gerichte geplant sind.
 - Die Einkaufswoche wechselt nur über die Pfeile in der Einkaufsliste oder **Einkaufsliste für diese Woche anzeigen** im Wochenplan, nie durch Einplanen. Eine gewählte Woche bleibt, bis sie vorbei ist; danach zeigt die Liste von selbst die aktuelle Woche.
 - Die Liste enthält alle geplanten Tage der gewählten Woche, auch bereits vergangene Tage. Es wird nicht aus einer Vorratsliste abgezogen.
+- In der Karte ist die Liste nach Supermarkt-Abteilungen sortiert (Obst & Gemüse, Brot & Backwaren, Fleisch & Fisch, Kühlregal, Nudeln/Reis/Vorrat, Konserven & Soßen, Gewürze & Öl, Tiefkühl, Sonstiges). Die Abteilung ergibt sich aus dem Zutatennamen, bei zugeordneten Lebensmitteln ersatzweise aus dem Bundeslebensmittelschlüssel. Abgehakte Einträge stehen zusammengeklappt unter **Erledigt**. Die HA-To-do-Liste und synchronisierte Listen behalten ihre eigene Reihenfolge.
 - Die generierte Liste erlaubt nur Abhaken, keine freie Bearbeitung von Text, Menge oder Reihenfolge. Zusätzliche Einträge entstehen nur über **Fehlt** im Kochmodus; sie gehören zur Einkaufswoche, in der sie angelegt wurden. Weitere Haushaltsartikel in einer separaten Einkaufsliste führen.
 - Abschnittsüberschriften wie „Für die Soße:“ erscheinen nicht auf der Liste.
 
@@ -486,7 +488,7 @@ Die Dateien der Karte liegen unter einer Adresse mit der Versionsnummer (`/essen
 
 ## Grenzen und nächste sinnvolle Erweiterungen
 
-Noch nicht enthalten: benannte Frühstück-/Mittag-/Abendplätze, Drag & Drop, Import von Rezept-Webseiten, Vorratsverwaltung, automatische Synonym-Erkennung und individuelle Nutzerrechte. Im Zubereitungstext werden nur Mengen mit Einheit (g, kg, ml, l, EL, TL, Becher, Dose, Prise) umgerechnet, nicht Stückzahlen wie „2 Eier“.
+Noch nicht enthalten: Drag & Drop, eigene Abteilungen oder Reihenfolgen für die Einkaufsliste, Import von Rezept-Webseiten, Vorratsverwaltung, automatische Synonym-Erkennung und individuelle Nutzerrechte. Im Zubereitungstext werden nur Mengen mit Einheit (g, kg, ml, l, EL, TL, Becher, Dose, Prise) umgerechnet, nicht Stückzahlen wie „2 Eier“.
 
 Das Layout reagiert auf schmale Displays. Ein vollständiger Wochenplan oder langes Rezept kann scrollen; die Tageskachel ist die kompakte Variante für dein Tablet-Dashboard. 
 

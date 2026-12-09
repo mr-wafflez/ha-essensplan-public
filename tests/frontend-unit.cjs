@@ -38,14 +38,10 @@ test('empty day opens recipe picker, or recipes when none exist',()=>{
  card.data.recipes={};card.render();root.querySelector('#today').onclick();
  assert.equal(card._mode,'recipes');
 });
-test('long press opens week and a following click does not open recipe',async()=>{
- const {card,tile}=makeCard();tile.onpointerdown({button:0,clientX:0,clientY:0});
- await new Promise(r=>setTimeout(r,650));tile.onpointerup();tile.onclick();assert.equal(card._mode,'week');
-});
-test('scroll movement cancels long press and click navigation',async()=>{
- const {card,tile}=makeCard();tile.onpointerdown({button:0,clientX:0,clientY:0});
- tile.onpointermove({clientX:0,clientY:30});await new Promise(r=>setTimeout(r,650));tile.onpointerup();tile.onclick();
- assert.equal(card._mode,undefined);
+test('a tile has no long press any more; a tap opens the recipe',()=>{
+ const {card,tile}=makeCard();
+ assert.equal(tile.onpointerdown,undefined);
+ tile.onclick();assert.equal(card._mode,'detail');
 });
 test('configured navigation uses local URL, date query and HA event',()=>{
  const {tile,location,events}=makeCard({mode:'today',detail_path:'/essensplan/rezept',week_path:'/essensplan/woche'});

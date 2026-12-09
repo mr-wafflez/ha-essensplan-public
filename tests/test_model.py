@@ -571,8 +571,6 @@ class ModelTests(unittest.TestCase):
                 model.validate_recipe(dict(recipe(),image=image))
 
 
-if __name__=='__main__':unittest.main()
-
 
 class FrontendUnitTests(unittest.TestCase):
     def test_frontend_offers_the_units_the_model_knows(self):
@@ -581,3 +579,42 @@ class FrontendUnitTests(unittest.TestCase):
         units = re.search(r"export const UNITS = \{(.*?)\};", util).group(1)
         keys = set(re.findall(r"(?:^|,)\s*'?([^':,\s]*)'?\s*:", units))
         self.assertEqual(keys, set(model.UNITS) - {'stk'})
+
+
+class SectionTests(unittest.TestCase):
+    def test_ingredients_get_supermarket_sections(self):
+        from essensplan_model_test import sections
+        cases = {'Sojasoße': sections.CANS, 'Gewürzgurken': sections.CANS, 'Paprikapulver': sections.SPICES,
+                 'Fleischtomaten': sections.PRODUCE, 'Hackfleisch': sections.MEAT, 'Milch': sections.CHILLED,
+                 'Spaghetti': sections.PANTRY, 'TK-Erbsen': sections.FROZEN, 'Wasser': sections.OTHER}
+        for name, section in cases.items():
+            with self.subTest(name=name):
+                self.assertEqual(sections.section_for(name), section)
+
+    def test_shopping_items_carry_a_section(self):
+        state = model.mutate(model.initial_state(), 'save_recipe', recipe(ingredient='Zwiebeln'), TODAY)
+        rid = next(iter(state['recipes']))
+        state = model.mutate(state, 'set_meal', {'date': TODAY, 'recipe_id': rid, 'servings': 4}, TODAY)
+        self.assertEqual(model.shopping(state, TODAY)[0]['section'], 'Obst & Gemüse')
+
+    def test_frontend_lists_the_same_sections_in_the_same_order(self):
+        import re
+        from essensplan_model_test import sections
+        source = (component / 'frontend/card/shopping.mjs').read_text()
+        listed = re.findall(r"'([^']+)'", re.search(r"export const SECTIONS = \[(.*?)\];", source, re.S).group(1))
+        self.assertEqual(tuple(listed), sections.SECTIONS)
+
+
+class MealNameTests(unittest.TestCase):
+    def test_parse_meal_names(self):
+        from essensplan_model_test.const import parse_meal_names
+        self.assertEqual(parse_meal_names(' Mittag , Abend,, '), ['Mittag', 'Abend'])
+        self.assertEqual(parse_meal_names(''), [])
+        self.assertEqual(parse_meal_names(None), [])
+        self.assertEqual(parse_meal_names(',Abend'), ['', 'Abend'])
+        self.assertIsNone(parse_meal_names(','.join('abcdefg')))
+        self.assertIsNone(parse_meal_names('x' * 31))
+
+
+if __name__ == '__main__':
+    unittest.main()

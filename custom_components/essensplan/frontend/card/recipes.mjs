@@ -63,7 +63,7 @@ export const recipesMethods = {
     const calendar = '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-9 2v7m-3.5-3.5h7"/>';
     const book = '<path d="M12 6v15M3 5c4-1 7 0 9 2 2-2 5-3 9-2v14c-4-1-7 0-9 2-2-2-5-3-9-2z"/>';
     const bubble = (action, id, label, icon) => `<button class="bubble" data-${action}="${esc(id)}" aria-label="${esc(label)}" title="${esc(label)}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></button>`;
-    return `<div class="row"><h2>Unsere Rezepte</h2><div class="actions">${this.data.modules?.nutrition?'<button data-ingredients>Zutaten &amp; Nährwerte</button>':''}<button class="primary" data-act="new">+ Rezept</button></div></div>
+    return `<div class="row"><h2>Unsere Rezepte</h2><div class="actions">${this.data.modules?.nutrition?'<button data-ingredients>Zutatenkatalog</button>':''}<button class="primary" data-act="new">+ Rezept</button></div></div>
       <div class="row"><label style="flex:1">Rezepte oder Zutaten suchen<input type="search" id="recipe-search" placeholder="z. B. Paprika" value="${esc(this._recipeSearch || '')}"></label>
       <button type="button" id="favorites-only" aria-pressed="${Boolean(this._favoritesOnly)}">${this._favoritesOnly?'★ Nur Favoriten':'☆ Nur Favoriten'}</button></div>
       ${(()=>{const options=this.tagFilterOptions(), active=new Set(this._tagFilter||[]);
@@ -124,7 +124,7 @@ export const recipesMethods = {
         const options=Array.from({length:this.data.meals_per_day || 1},(_,i)=>i).filter(i=>
           (leftoverDate.value>date.value || leftoverDate.value===date.value && i>Number(slot.value)) &&
           !this.mealsFor(leftoverDate.value)[i]);
-        leftoverSlot.innerHTML=options.length?options.map(i=>`<option value="${i}">Gericht ${i+1}</option>`).join(''):
+        leftoverSlot.innerHTML=options.length?options.map(i=>`<option value="${i}">${esc(this.slotName(i))}</option>`).join(''):
           '<option value="">Kein freier späterer Platz</option>';
         if (options.some(i=>String(i)===selected)) leftoverSlot.value=selected;
       };
@@ -164,7 +164,7 @@ export const recipesMethods = {
           if (!batch || batch.recipe_id!==id || !batch.cook_servings || (stamp>date.value || stamp===date.value && index>=Number(slot.value))) return;
           const used=reserved(stamp,index);
           const left=Number(batch.cook_servings)-Number(batch.servings)-used;
-          if(left>0.0001) available.push([`${stamp}/${index}`,` ${batch.cooked?'Vorbereitet':'Geplant'}: ${labelDate(stamp)}, Gericht ${index+1} (${pretty(left)} frei)`]);
+          if(left>0.0001) available.push([`${stamp}/${index}`,` ${batch.cooked?'Vorbereitet':'Geplant'}: ${labelDate(stamp)}, ${esc(this.slotName(index))} (${pretty(left)} frei)`]);
         });
         source.innerHTML='<option value="">Frisch kochen</option>'+available.map(([value,label])=>`<option value="${esc(value)}">${esc(label)}</option>`).join('');
         if (available.some(([value])=>value===selected)) source.value=selected;
@@ -172,7 +172,7 @@ export const recipesMethods = {
       };
       const updateSlots=()=>{
         const meals=this.mealsFor(date.value);
-        slot.innerHTML=Array.from({length:this.slotCount(date.value)},(_,i)=>`<option value="${i}">Gericht ${i+1}${meals[i]?' · belegt':''}</option>`).join('');
+        slot.innerHTML=Array.from({length:this.slotCount(date.value)},(_,i)=>`<option value="${i}">${esc(this.slotName(i))}${meals[i]?' · belegt':''}</option>`).join('');
         const free=Array.from(slot.options).find(option=>!meals[Number(option.value)]);
         if(editMeal) slot.value=String(editMeal.slot);
         else if(free) slot.value=free.value;

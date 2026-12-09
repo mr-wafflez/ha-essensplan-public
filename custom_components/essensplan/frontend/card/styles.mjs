@@ -18,7 +18,7 @@ export const CARD_STYLES = `
       .slot{display:flex;align-items:stretch;gap:8px;margin:8px 0 0}
       .slot button.slot-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left;min-height:58px;padding:12px 16px;border-radius:18px}
       .slot-main strong{font-size:17px;overflow-wrap:anywhere}.slot-main small{overflow-wrap:anywhere}
-      .slot.empty button.slot-main{border-style:dashed;color:var(--secondary-text-color)}.slot.empty .slot-main strong{font-weight:500}
+      .slot.empty button.slot-main{border-style:dashed;color:var(--secondary-text-color);flex-direction:row;align-items:center;gap:6px;min-height:40px;padding:6px 14px;font-weight:500}.slot.empty .slot-main strong{font-weight:500}
       .slot button.slot-check{flex:0 0 56px;width:56px;padding:0;font-size:24px;border-radius:18px}
       .slot button.slot-check[aria-pressed=true]{background:var(--success-color,#2e7d32);border-color:transparent;color:#fff}
       .slot.cooked .slot-main strong{color:var(--secondary-text-color)}
@@ -267,7 +267,7 @@ export const CARD_STYLES = `
       :host([data-design=warm]) .slot.filled button.slot-main{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center}
       :host([data-design=warm]) .slot-main .thumb{width:64px;height:64px;border-radius:14px;object-fit:cover;background:var(--ep-surface-2)}
       :host([data-design=warm]) .slot-text{display:flex;flex-direction:column;gap:2px;min-width:0}
-      :host([data-design=warm]) .slot.empty button.slot-main{background:transparent;box-shadow:none;border:2px dashed var(--ep-edge)}
+      :host([data-design=warm]) .slot.empty button.slot-main{background:transparent;box-shadow:none;border:2px dashed var(--ep-edge);padding:6px 14px;border-radius:14px}
       :host([data-design=warm]) .picker-grid button.pick,:host([data-design=warm]) .quick-days button.quick-day{border-radius:16px;padding:0}
       :host([data-design=warm]) .quick-days button.quick-day{padding:10px 12px}
       .picker-grid button.pick,.quick-days button.quick-day{border-radius:16px}
@@ -328,6 +328,15 @@ export const CARD_STYLES = `
       .suggest-row .check{flex:1;border:0;padding:4px 0;min-width:0}.suggest-row .thumb{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:0 0 auto}
       .suggest-row .slot-text{display:flex;flex-direction:column;gap:2px;min-width:0}.suggest-row small{color:var(--secondary-text-color)}
       .suggest-row button{flex:0 0 auto;border-radius:999px;padding:6px 12px}
+      .today-meal{position:relative}.today-meal button.tile-cook{position:absolute;top:14px;right:14px;z-index:1;border-radius:999px;padding:8px 16px;font-weight:700;
+        background:var(--ep-surface,var(--card-background-color,#fff));color:var(--ep-text,var(--primary-text-color));box-shadow:0 4px 14px #0003;border:none}
+      :host([data-design=warm]) .tile:has(.tile-media.empty){grid-template-columns:56px minmax(0,1fr);align-items:center;gap:6px;padding:14px 18px}
+      :host([data-design=warm]) .tile-media.empty{padding:0}:host([data-design=warm]) .tile-media.empty .emoji{font-size:34px}
+      :host([data-design=warm]) .tile:has(.tile-media.empty) strong{font-size:22px}
+      :host([data-design=warm]) .today-meal:has(.tile-cook) .tile:has(.tile-media.empty){padding-right:130px}
+      h3.shop-section{margin:18px 0 2px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--secondary-text-color)}
+      h3.shop-section small{font-weight:400;letter-spacing:0}
+      details.shop-done{margin-top:18px}details.shop-done summary{cursor:pointer;color:var(--secondary-text-color);font-weight:600;padding:6px 0}
       .undo-toast{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:12px;justify-content:space-between;margin:16px auto 0;max-width:520px;
         padding:10px 10px 10px 16px;border-radius:16px;background:var(--ep-text,#202631);color:var(--ep-bg,#fff);box-shadow:0 8px 24px #0004}
       .undo-toast button{background:transparent;color:inherit;border:1px solid currentColor;border-radius:999px;padding:6px 14px;font-weight:650}

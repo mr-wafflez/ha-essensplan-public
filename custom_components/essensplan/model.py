@@ -7,6 +7,8 @@ import re
 import unicodedata
 from uuid import uuid4
 
+from .sections import section_for
+
 from .nutrition import (is_ignored, is_ingredient_section, key as ingredient_key, parse_decimal, validate_assignment,
                         validate_ingredient)
 
@@ -255,6 +257,9 @@ def shopping(state, today, week=None):
                     key = (name, base)
                     entry = totals.setdefault(key, {'name': item['name'], 'unit': base, 'quantity': Decimal(0)})
                     entry['quantity'] += Decimal(item['quantity']) * factor * scale
+    catalog = state.get('ingredients', {})
+    def section(name):
+        return section_for(name, ((catalog.get(ingredient_key(name)) or {}).get('nutrition') or {}).get('code'))
     result = []
     for key, item in sorted(totals.items()):
         # Three decimals are enough for household quantities. Identity changes with quantity.
@@ -262,7 +267,8 @@ def shopping(state, today, week=None):
         uid = _uid(f'{week}|{key!r}|{qty:f}')
         display_qty = format(qty, 'f').replace('.', ',')
         summary = f"{display_qty} {item['unit']} {item['name']}".replace('  ', ' ')
-        result.append({'uid': uid, 'summary': summary, 'completed': uid in state['completed']})
+        result.append({'uid': uid, 'summary': summary, 'completed': uid in state['completed'],
+                       'section': section(item['name'])})
     for name, display in sorted(unspecified.items()):
         key = _uid(f'{week}|unmeasured|{name}')
         amount = state.get('shopping_amounts', {}).get(key)
@@ -274,13 +280,13 @@ def shopping(state, today, week=None):
         else:
             uid, summary = key, f'{display} (Menge offen)'
         result.append({'uid': uid, 'summary': summary, 'completed': uid in state['completed'],
-                       'amount_key': key, 'ingredient': display, 'amount': amount})
+                       'amount_key': key, 'ingredient': display, 'amount': amount, 'section': section(display)})
     # Added by hand, e.g. marked as missing while cooking; they belong to one shopping week.
     for extra in state.get('extras', []):
         if extra['week'] == week:
             uid = _uid(f"{week}|extra|{extra['id']}")
             result.append({'uid': uid, 'summary': extra['text'], 'completed': uid in state['completed'],
-                           'extra': extra['id']})
+                           'extra': extra['id'], 'section': section(extra['text'])})
     return result
 
 
