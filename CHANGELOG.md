@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.25.1
+
+- **Rezeptwahl auf dem Handy:** Wischen in einem offenen Fenster (z. B. der Rezeptwahl) scrollt jetzt das Fenster und nicht mehr den Wochenplan dahinter. Auf dem Handy scrollt das ganze Fenster, damit mehr Rezepte Platz haben; die Kopfzeile mit ✕ bleibt oben stehen. Solange ein Fenster offen ist, bleibt die Seite dahinter stehen.
+
 ## 0.25.0
 
 - **Einkaufsliste nach Abteilungen:** Die Einträge sind nach Supermarkt-Abteilungen sortiert (Obst & Gemüse, Brot & Backwaren, Fleisch & Fisch, Kühlregal, Nudeln/Reis/Vorrat, Konserven & Soßen, Gewürze & Öl, Tiefkühl, Sonstiges). Abgehakte Einträge wandern zusammengeklappt unter **Erledigt** ans Ende.
