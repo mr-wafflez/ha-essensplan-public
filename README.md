@@ -490,7 +490,7 @@ Die Dateien der Karte liegen unter einer Adresse mit der Versionsnummer (`/essen
 
 Noch nicht enthalten: Drag & Drop, eigene Abteilungen oder Reihenfolgen für die Einkaufsliste, Import von Rezept-Webseiten, Vorratsverwaltung, automatische Synonym-Erkennung und individuelle Nutzerrechte. Im Zubereitungstext werden nur Mengen mit Einheit (g, kg, ml, l, EL, TL, Becher, Dose, Prise) umgerechnet, nicht Stückzahlen wie „2 Eier“.
 
-Das Layout reagiert auf schmale Displays. Ein vollständiger Wochenplan oder langes Rezept kann scrollen; die Tageskachel ist die kompakte Variante für dein Tablet-Dashboard. 
+Das Layout reagiert auf schmale Displays. Ein vollständiger Wochenplan oder langes Rezept kann scrollen; die Tageskachel ist die kompakte Variante für dein Tablet-Dashboard. Offene Fenster wie die Rezeptwahl scrollen für sich, die Seite dahinter bleibt so lange stehen. 
 
 ## Entwicklungsprüfungen
 

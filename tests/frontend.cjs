@@ -992,20 +992,35 @@ const assert = require('node:assert/strict');
  await page.evaluate(()=>{delete state.plan['2026-10-15'];state.revision++;card.setConfig({mode:'today'});return card.load();});
  await card.locator('#today').click();
  assert.match(await card.locator('dialog').innerText(),/Rezept auswählen/);
- // Close sits at the top and stays visible: only the recipe list scrolls on a small phone.
+ // On a phone the whole sheet scrolls, not the page behind it; close stays visible on top.
  await page.setViewportSize({width:375,height:500});
- await page.evaluate(()=>{for(let i=0;i<12;i++)card.data.recipes['x'+i]={id:'x'+i,name:'Testgericht '+i,servings:'2',image:'',ingredients:[],steps:[]};});
+ await page.evaluate(()=>{for(let i=0;i<12;i++)card.data.recipes['x'+i]={id:'x'+i,name:'Testgericht '+i,servings:'2',image:'',ingredients:[],steps:[]};
+  document.body.style.minHeight='3000px';});
  await card.locator('dialog [data-close]').click();
  await card.locator('#today').click();
+ assert.equal(await page.evaluate(()=>document.documentElement.style.overflow),'hidden','page is locked under the dialog');
  const head=card.locator('dialog .sheet-head [data-close]');
- await card.locator('dialog .sheet-scroll').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+ assert(await card.locator('dialog').evaluate(d=>getComputedStyle(d).overflowY==='auto' && d.scrollHeight>d.clientHeight),'the sheet itself scrolls');
+ await card.locator('dialog').evaluate(d=>{d.scrollTop=d.scrollHeight;});
+ assert.equal(await page.evaluate(()=>scrollY),0,'the page behind does not scroll');
  const closeBox=await head.boundingBox();
  assert(closeBox && closeBox.y>=0 && closeBox.y+closeBox.height<=500,'close button stays in view');
- assert(await card.locator('dialog').evaluate(d=>d.scrollTop===0&&d.getBoundingClientRect().bottom<=innerHeight));
+ assert(await card.locator('dialog').evaluate(d=>d.getBoundingClientRect().bottom<=innerHeight));
  await head.click();
  await card.locator('dialog').waitFor({state:'detached'});
+ assert.equal(await page.evaluate(()=>{document.body.style.minHeight='';return document.documentElement.style.overflow;}),'','page scrolls again after closing');
  await page.evaluate(()=>{for(let i=0;i<12;i++)delete card.data.recipes['x'+i];});
  await page.setViewportSize({width:1024,height:768});
+ await card.locator('#today').click();
+ // Larger screens: only the list scrolls; a swipe on the fixed head is swallowed instead of moving the page.
+ const swipe=el=>{const e=new Event('touchmove',{bubbles:true,cancelable:true,composed:true});el.dispatchEvent(e);return e.defaultPrevented;};
+ assert(await card.locator('dialog .sheet-head h2').evaluate(swipe));
+ await page.evaluate(()=>{for(let i=0;i<30;i++)card.data.recipes['y'+i]={id:'y'+i,name:'Lang '+i,servings:'2',image:'',ingredients:[],steps:[]};});
+ await card.locator('dialog [data-close]').click();
+ await card.locator('#today').click();
+ assert(!await card.locator('dialog [data-pick]').first().evaluate(swipe),'the recipe list still scrolls');
+ await card.locator('dialog [data-close]').click();
+ await page.evaluate(()=>{for(let i=0;i<30;i++)delete card.data.recipes['y'+i];});
  await card.locator('#today').click();
  // A failed save keeps the picker open for a retry.
  await page.evaluate(()=>window.rejectMeal=true);
@@ -1063,6 +1078,6 @@ const assert = require('node:assert/strict');
  await page.goBack();
  await card.locator('[data-mode="week"][aria-current=page]').waitFor();
  assert.deepEqual(errors,[]);
- console.log('PASS: one navigation, back button, tap, cook from today, week tiles and action sheet, scaled ingredients, portion change, own ingredient amounts and cooking mode, recipe creation, checklist, escaping; two meals, conflict protection, replace and remove one slot, slot-specific detail URLs with origin tab, retained meals after reducing count, failed save/retry, mobile width; slim recipe cards, delete in the editor, undo, picker chips and sorting, week suggestions; shopping sections and folded checked items, slot names, slim empty places.');
+ console.log('PASS: one navigation, back button, tap, cook from today, week tiles and action sheet, scaled ingredients, portion change, own ingredient amounts and cooking mode, recipe creation, checklist, escaping; two meals, conflict protection, replace and remove one slot, slot-specific detail URLs with origin tab, retained meals after reducing count, failed save/retry, mobile width; slim recipe cards, delete in the editor, undo, picker chips and sorting, week suggestions; shopping sections and folded checked items, slot names, slim empty places; phone sheets scroll themselves, not the page.');
  } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1;});

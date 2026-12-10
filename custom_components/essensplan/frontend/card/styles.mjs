@@ -115,6 +115,14 @@ export const CARD_STYLES = `
       dialog [tabindex="-1"]:focus{outline:none}
       dialog.sheet[open]{display:flex;flex-direction:column;overflow:hidden}
       .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.sheet-head h2{margin:0;min-width:0}
+      dialog{--sheet-pad:16px;overscroll-behavior:contain}
+      /* Phones: the whole sheet scrolls, so the recipes get the screen; the head with ✕ stays on top. */
+      @media (max-width:600px),(max-height:700px){
+        dialog.sheet[open]{display:block;overflow:auto}
+        dialog.sheet .sheet-scroll{overflow:visible}
+        dialog.sheet .sheet-head{position:sticky;top:calc(-1 * var(--sheet-pad));z-index:2;margin:calc(-1 * var(--sheet-pad)) calc(-1 * var(--sheet-pad)) 0;
+          padding:var(--sheet-pad) var(--sheet-pad) 8px;background:var(--ep-surface,var(--card-background-color,#fff))}
+      }
       .sheet-head [data-close]{flex:0 0 44px;width:44px;height:44px;padding:0;font-size:18px;line-height:1}
       .sheet-sub{margin:6px 0 4px}
       dialog.sheet .sheet-scroll{flex:1 1 auto;min-height:0;overflow:auto;grid-auto-rows:max-content;align-content:start;overscroll-behavior:contain;padding:2px;margin-left:-2px;margin-right:-2px}
@@ -291,6 +299,7 @@ export const CARD_STYLES = `
       /* Detail and dialogs. */
       :host([data-design=warm]) .hero{border-radius:22px;height:min(46vw,300px)}
       :host([data-design=warm]) dialog{background:var(--ep-surface);border:none;border-radius:26px;box-shadow:var(--ep-shadow-lg);padding:20px}
+      :host([data-design=warm]) dialog{--sheet-pad:20px}
       :host([data-design=warm]) dialog::backdrop{background:#1d120c8c;backdrop-filter:blur(3px)}
       :host([data-design=warm]) ul.ingredients{padding-left:0;list-style:none}
       :host([data-design=warm]) ul.ingredients li:not(.section){padding:9px 0;margin:0;border-bottom:1px solid var(--ep-edge)}

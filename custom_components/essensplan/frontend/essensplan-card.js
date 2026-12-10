@@ -120,6 +120,7 @@ class EssensplanCard extends HTMLElement {
   }
   disconnectedCallback() {
     clearInterval(this._interval); clearTimeout(this._undoTimer);
+    this.lockPageScroll();
     const unsubscribe=this._unsubscribe; this._unsubscribe=null;
     Promise.resolve().then(()=>unsubscribe?.()).catch(()=>{});
     this.cookUnsubscribe();
@@ -214,8 +215,31 @@ class EssensplanCard extends HTMLElement {
       if (trigger?.isConnected) trigger.focus();
     });
     dialog.handOver=next=>{dialog.remove();next();};
+    // iOS scrolls the page behind a modal dialog: lock it while one is open, and
+    // swallow swipes that land outside anything inside the dialog that can scroll.
+    dialog.addEventListener('touchmove',event=>{if(!this.canScrollInside(event,dialog)) event.preventDefault();},{passive:false});
+    const show=dialog.showModal.bind(dialog), remove=dialog.remove.bind(dialog);
+    dialog.showModal=()=>{show();this.lockPageScroll();};
+    dialog.remove=()=>{remove();this.lockPageScroll();};
     parent.append(dialog);
     return dialog;
+  }
+  canScrollInside(event, dialog) {
+    for (const el of event.composedPath()) {
+      if (el.nodeType===1) {
+        const {overflowY}=getComputedStyle(el);
+        if (/auto|scroll/.test(overflowY) && el.scrollHeight>el.clientHeight+1) return true;
+      }
+      if (el===dialog) break;
+    }
+    return false;
+  }
+  lockPageScroll() {
+    const locked=this.isConnected && Boolean(this.shadowRoot?.querySelector('dialog[open]'));
+    if (locked===(this._pageOverflow!==undefined)) return;
+    const root=document.documentElement;
+    if (locked) { this._pageOverflow=root.style.overflow; root.style.overflow='hidden'; }
+    else { root.style.overflow=this._pageOverflow; this._pageOverflow=undefined; }
   }
   mealsFor(stamp) { return this.data.plan[stamp] || []; }
   slotCount(stamp) { return Math.max(this.data.meals_per_day || 1, this.mealsFor(stamp).length); }
