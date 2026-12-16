@@ -75,6 +75,14 @@ export const recipesMethods = {
       <div class="recipe-info"><h3><button type="button" class="recipe-name" data-recipe-open="${esc(r.id)}">${esc(r.name)}</button></h3><small>${this.recipeMeta(r)}</small>${this.tagChipsHTML(r)}</div></article>`).join('')}</div>
       ${Object.keys(this.data.recipes).length?'':'<p>Hier entsteht eure persönliche Rezeptsammlung. Bilder sind optional.</p>'}`;
   },
+  // Cooking mode straight from the recipe list, with the recipe's own portions and no planned meal.
+  cookRecipe(id, trigger) {
+    const previous=this._recipeId;
+    this._recipeId=id;
+    const started=this.openCookMode(trigger);  // reads the recipe synchronously, before its first await
+    this._recipeId=previous;
+    return started;
+  },
   openRecipeDialog(id, trigger, schedule = false, editMeal, openLeftover = false) {
     const r = this.data.recipes[id];
     if (!r || this._saving) return;
@@ -101,11 +109,13 @@ export const recipesMethods = {
       ${r.note?`<p class="cook-note">📝 <b>Notiz:</b> ${esc(r.note)}</p>`:''}
       <h3>Zutaten</h3>${ingredientListHTML(r.ingredients, i=>i.quantity == null ? esc(i.name) : `${pretty(Number(i.quantity))} ${esc(i.unit)} ${esc(i.name)}`, '')}
       <h3>Zubereitung</h3>${r.steps.length ? '' : '<p>Keine Zubereitung eingetragen.</p>'}${stepListHTML(r.steps)}
-      <div class="actions"><button class="primary" data-plan>Einplanen</button><button data-edit-recipe>Bearbeiten</button>${this.data.modules?.nutrition && r.ingredients.length?'<button data-amounts-detail>Mengen &amp; Nährwerte</button>':''}<button data-close>Schließen</button></div>`});
+      <div class="actions"><button class="primary" data-plan>Einplanen</button>${r.steps.length||r.ingredients.length?'<button data-cook-recipe>👩‍🍳 Kochmodus</button>':''}<button data-edit-recipe>Bearbeiten</button>${this.data.modules?.nutrition && r.ingredients.length?'<button data-amounts-detail>Mengen &amp; Nährwerte</button>':''}<button data-close>Schließen</button></div>`});
     this.bindRecipeImages(dialog);
     if (!schedule) {
       dialog.querySelector('[data-plan]').onclick=()=>dialog.handOver(()=>this.openQuickSchedule(id,trigger));
       dialog.querySelector('[data-edit-recipe]').onclick=()=>dialog.handOver(()=>this.editor(id));
+      const cook=dialog.querySelector('[data-cook-recipe]');
+      if (cook) cook.onclick=()=>dialog.handOver(()=>this.cookRecipe(id,trigger));
       const amounts=dialog.querySelector('[data-amounts-detail]');
       if (amounts) amounts.onclick=()=>this.openAmounts(id,trigger);
     } else {
