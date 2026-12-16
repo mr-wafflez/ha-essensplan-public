@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.26.0
+
+- **Kochmodus aus der Rezeptliste:** In den Rezeptdetails unter **Rezepte** gibt es neben **Einplanen** jetzt **👩‍🍳 Kochmodus**. Er startet mit den Grundportionen des Rezepts, auch für Rezepte, die nicht eingeplant sind. Nach dem Schließen bist du wieder in der Rezeptliste.
+
 ## 0.25.1
 
 - **Rezeptwahl auf dem Handy:** Wischen in einem offenen Fenster (z. B. der Rezeptwahl) scrollt jetzt das Fenster und nicht mehr den Wochenplan dahinter. Auf dem Handy scrollt das ganze Fenster, damit mehr Rezepte Platz haben; die Kopfzeile mit ✕ bleibt oben stehen. Solange ein Fenster offen ist, bleibt die Seite dahinter stehen.

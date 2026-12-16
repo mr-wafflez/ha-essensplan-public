@@ -596,6 +596,16 @@ const assert = require('node:assert/strict');
  // The name opens the details; deleting lives in the editor, happens at once and can be undone.
  await card.locator('[data-recipe-open="pasta"]').click();
  assert.match(await card.locator('dialog h2').innerText(),/Tomatennudeln/);
+ // Cooking mode straight from the recipe, with its own portions and no planned meal.
+ await card.locator('dialog [data-cook-recipe]').click();
+ await card.locator('dialog.cook .cook-body').waitFor();
+ const started=await page.evaluate(()=>Object.values(cooking.sessions).find(x=>x.recipe_id==='pasta'));
+ assert.deepEqual([started.date,started.slot,started.portions],[null,null,String(await page.evaluate(()=>state.recipes.pasta.servings))]);
+ await card.locator('[data-cook-close]').click();
+ await card.locator('dialog.cook').waitFor({state:'detached'});
+ assert.equal(await card.locator('[data-recipe-card="pasta"]').count(),1,'back in the recipe list');
+ await page.evaluate(id=>{delete cooking.sessions[id];cooking.active=null;cookPush();},started.id);
+ await card.locator('[data-recipe-open="pasta"]').click();
  await card.locator('dialog [data-edit-recipe]').click();
  await card.locator('#delete-recipe').click();
  await card.locator('.undo-toast').waitFor();
@@ -1078,6 +1088,6 @@ const assert = require('node:assert/strict');
  await page.goBack();
  await card.locator('[data-mode="week"][aria-current=page]').waitFor();
  assert.deepEqual(errors,[]);
- console.log('PASS: one navigation, back button, tap, cook from today, week tiles and action sheet, scaled ingredients, portion change, own ingredient amounts and cooking mode, recipe creation, checklist, escaping; two meals, conflict protection, replace and remove one slot, slot-specific detail URLs with origin tab, retained meals after reducing count, failed save/retry, mobile width; slim recipe cards, delete in the editor, undo, picker chips and sorting, week suggestions; shopping sections and folded checked items, slot names, slim empty places; phone sheets scroll themselves, not the page.');
+ console.log('PASS: one navigation, back button, tap, cook from today, week tiles and action sheet, scaled ingredients, portion change, own ingredient amounts and cooking mode, recipe creation, checklist, escaping; two meals, conflict protection, replace and remove one slot, slot-specific detail URLs with origin tab, retained meals after reducing count, failed save/retry, mobile width; slim recipe cards, delete in the editor, undo, picker chips and sorting, week suggestions; shopping sections and folded checked items, slot names, slim empty places; phone sheets scroll themselves, not the page; cooking mode from the recipe dialog.');
  } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1;});

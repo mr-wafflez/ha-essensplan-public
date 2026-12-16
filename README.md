@@ -9,7 +9,7 @@ Eine lokale Custom Integration mit eigener Dashboard-Karte. Kein zusätzlicher S
 - Tageskachel: Alle Gerichte des Tages sehen; Tippen/Klicken öffnet das jeweilige Rezept, **👩‍🍳 Kochen** startet gleich den Kochmodus.
 - Eine einzige Navigation oben in der Karte (Heute, Woche, Rezepte, Einkauf); Rezeptansichten haben einen Zurück-Button und führen zur Ausgangsansicht zurück.
 - Separate Dashboard-Unterseite für Zutaten und Zubereitung; alternativ innerhalb derselben Karte navigieren.
-- Kochmodus in den Rezeptdetails: Zutaten bereitlegen und abhaken, dann ein Zubereitungsschritt pro Bildschirm in großer Schrift mit den passenden Zutatenmengen. Der Fortschritt liegt in Home Assistant und erscheint auf allen Geräten; Timer aus dem Schritttext laufen in Home Assistant weiter, Sprachsteuerung über Assist, fehlende Zutaten auf die Einkaufsliste, mehrere Gerichte gleichzeitig, Notiz und Bewertung fürs nächste Mal.
+- Kochmodus aus den Rezeptdetails, der Heute-Kachel oder direkt aus der Rezeptliste: Zutaten bereitlegen und abhaken, dann ein Zubereitungsschritt pro Bildschirm in großer Schrift mit den passenden Zutatenmengen. Der Fortschritt liegt in Home Assistant und erscheint auf allen Geräten; Timer aus dem Schritttext laufen in Home Assistant weiter, Sprachsteuerung über Assist, fehlende Zutaten auf die Einkaufsliste, mehrere Gerichte gleichzeitig, Notiz und Bewertung fürs nächste Mal.
 - Warmes, modernes Design mit großen Rezeptbildern, hell und dunkel passend zum HA-Theme; auf Wunsch mit den Farben des HA-Themes.
 - Zutaten automatisch zur eigenen nativen HA-To-do-Liste aggregieren und abhaken; in der Karte nach Supermarkt-Abteilungen sortiert, Erledigtes zusammengeklappt am Ende.
 - Tagesgericht als Sensor für andere Karten oder Automationen.
@@ -133,7 +133,9 @@ Die Suche unter **Rezepte** findet Namen, Zutaten, Kategorien und Tags. Mit
 
 Eine Karte zeigt Bild, Name, Dauer und Tags. Ein Tipp auf den Namen oder das
 Buchsymbol öffnet die Rezeptdetails mit Zutaten, Zubereitung, Nährwerten und den
-Knöpfen **Einplanen**, **Bearbeiten** und **Mengen & Nährwerte**. Gelöscht wird
+Knöpfen **Einplanen**, **👩‍🍳 Kochmodus**, **Bearbeiten** und **Mengen & Nährwerte**.
+**Kochmodus** startet gleich mit den Grundportionen des Rezepts, auch wenn es nicht
+eingeplant ist. Gelöscht wird
 im Editor mit **Rezept löschen**. Danach erscheint unten **Rückgängig**. Ein
 eingeplantes Rezept lässt sich erst löschen, wenn es aus dem Plan entfernt ist.
 
@@ -261,7 +263,7 @@ Bei YAML-definierten Ressourcen kannst du den bisherigen `essensplan-card.js`-Ei
 
 In den Rezeptdetails stellst du mit **−** und **+** die Portionen ein, für die du gerade kochst. Die Zutatenmengen rechnen sich sofort um, auch Gramm-, Liter- und Löffelangaben im Zubereitungstext (farbig markiert). Der Plan und die Einkaufsliste bleiben dabei unverändert; **Zurück auf …** stellt die geplante Menge wieder her.
 
-**👩‍🍳 Kochmodus** öffnet eine bildschirmfüllende Ansicht:
+**👩‍🍳 Kochmodus** öffnet eine bildschirmfüllende Ansicht. Den Knopf gibt es auch auf der Heute-Kachel und in den Rezeptdetails der Rezeptliste:
 
 1. **Zutaten bereitlegen:** alle Zutaten mit umgerechneten Mengen zum Abhaken, darüber die Notiz vom letzten Mal. **Fehlt** setzt eine Zutat mit der Menge auf die Einkaufsliste dieser Woche; ein zweiter Tipp nimmt sie wieder herunter.
 2. **Ein Schritt pro Bildschirm** in großer Schrift. Darunter bzw. auf dem Tablet quer daneben stehen die Zutaten des Schritts und aufklappbar alle Zutaten.
