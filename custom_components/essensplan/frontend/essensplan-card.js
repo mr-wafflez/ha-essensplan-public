@@ -36,6 +36,30 @@ const CLICK_ACTIONS = {
   'cook-today'(el,slot) { this._recipeId=null; this.navigate('detail',this.data.today,Number(slot),{cook:true}); },
   ingredients(el) { this.openIngredients(el); },
   schedule(el,id) { this.openQuickSchedule(id,el); },
+  'today-slot'(el,slot) {
+    slot=Number(slot); this._recipeId=null;
+    if (this.recipeFor(this.data.today,slot).recipe) this.navigate('detail',this.data.today,slot);
+    else if (Object.keys(this.data.recipes).length) this.openRecipePicker(this.data.today,slot,el);
+    else this.navigate('recipes');
+  },
+  'tag-filter'(el,key) {
+    // Categories exclude each other; tags combine (all must match).
+    const active=new Set(this._tagFilter||[]);
+    if (active.has(key)) active.delete(key);
+    else { if (key.startsWith('c:')) for (const k of active) if (k.startsWith('c:')) active.delete(k); active.add(key); }
+    this._tagFilter=[...active];
+    this.shadowRoot.querySelectorAll('[data-tag-filter]').forEach(b=>b.setAttribute('aria-pressed',String(active.has(b.dataset.tagFilter))));
+    this.filterRecipeCards();
+  },
+  'favorites-only'(el) {
+    this._favoritesOnly=!this._favoritesOnly;
+    el.setAttribute('aria-pressed',String(this._favoritesOnly));
+    el.textContent=this._favoritesOnly?'★ Nur Favoriten':'☆ Nur Favoriten';
+    this.filterRecipeCards();
+  },
+  'cook-resume'(el,id) { this.openCookMode(el,id); },
+  'cook-stop'(el,id) { this.cookCall('end',{session_id:id}).catch(()=>{}); },
+  timer(el) { this.timerAction(el); },
   'shopping-shift'(el,days) {
     const week=this.data.shopping_week||monday(this.data.today);
     this.change('shopping_week',{date:offsetDay(week,Number(days))});
@@ -305,41 +329,10 @@ class EssensplanCard extends HTMLElement {
   }
   bind() {
     const root=this.shadowRoot;
-    this.bindCookBanner();
-    const search=root.querySelector('#recipe-search'), favorites=root.querySelector('#favorites-only');
-    if (search && favorites) {
-      const normalized=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('de');
-      const update=()=>{
-        const words=normalized(search.value).trim().split(/\s+/).filter(Boolean);
-        let found=0;
-        root.querySelectorAll('[data-recipe-card]').forEach(card=>{
-          const r=this.data.recipes[card.dataset.recipeCard];
-          const {category,tags,auto}=this.recipeTags(r);
-          const haystack=normalized([r.name,category,...tags,...auto,...r.ingredients.map(i=>i.name)].join(' '));
-          const keys=this.recipeFilterKeys(r);
-          card.hidden=(this._favoritesOnly&&!r.favorite)||!(this._tagFilter||[]).every(key=>keys.has(key))||
-            !words.every(word=>haystack.includes(word));
-          if (!card.hidden) found++;
-        });
-        root.querySelector('#recipe-match-count').textContent=found?`${found} Rezepte`:'Keine passenden Rezepte';
-      };
-      search.oninput=()=>{this._recipeSearch=search.value;update();};
-      root.querySelectorAll('[data-tag-filter]').forEach(button=>button.onclick=()=>{
-        // Categories exclude each other; tags combine (all must match).
-        const key=button.dataset.tagFilter, active=new Set(this._tagFilter||[]);
-        if (active.has(key)) active.delete(key);
-        else { if (key.startsWith('c:')) for (const k of active) if (k.startsWith('c:')) active.delete(k); active.add(key); }
-        this._tagFilter=[...active];
-        root.querySelectorAll('[data-tag-filter]').forEach(b=>b.setAttribute('aria-pressed',String(active.has(b.dataset.tagFilter))));
-        update();
-      });
-      favorites.onclick=()=>{
-        this._favoritesOnly=!this._favoritesOnly;
-        favorites.setAttribute('aria-pressed',String(this._favoritesOnly));
-        favorites.textContent=this._favoritesOnly?'★ Nur Favoriten':'☆ Nur Favoriten';
-        update();
-      };
-      update();
+    const search=root.querySelector('#recipe-search');
+    if (search) {
+      search.oninput=()=>{this._recipeSearch=search.value;this.filterRecipeCards();};
+      this.filterRecipeCards();
     }
     this.bindRecipeImages(root);
     root.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>this.change('complete',{uid:el.dataset.check,completed:el.checked}));
@@ -347,15 +340,6 @@ class EssensplanCard extends HTMLElement {
     // Don't replace a focused week selector or portion input on background updates.
     root.querySelectorAll('select,input').forEach(el=>{
       el.onfocus=()=>{this._isInteracting=true;};el.onblur=()=>{this._isInteracting=false;};
-    });
-    root.querySelectorAll('[data-today-slot]').forEach(tile=>{
-      const slot=Number(tile.dataset.todaySlot);
-      tile.onclick=()=>{
-        this._recipeId=null;
-        if(this.recipeFor(this.data.today,slot).recipe) this.navigate('detail',this.data.today,slot);
-        else if(Object.keys(this.data.recipes).length) this.openRecipePicker(this.data.today,slot,tile);
-        else this.navigate('recipes');
-      };
     });
   }
 }

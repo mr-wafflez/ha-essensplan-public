@@ -25,6 +25,24 @@ export const recipesMethods = {
     const {category,tags,auto}=this.recipeTags(r);
     return new Set([...(category?[`c:${category}`]:[]),...[...tags,...auto].map(tag=>`t:${tag.toLocaleLowerCase('de')}`)]);
   },
+  // Shows the recipe cards that match the search words, the favorites switch and all active tag filters.
+  filterRecipeCards() {
+    const root=this.shadowRoot, search=root.querySelector('#recipe-search');
+    if (!search) return;
+    const normalized=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('de');
+    const words=normalized(search.value).trim().split(/\s+/).filter(Boolean);
+    let found=0;
+    root.querySelectorAll('[data-recipe-card]').forEach(card=>{
+      const r=this.data.recipes[card.dataset.recipeCard];
+      const {category,tags,auto}=this.recipeTags(r);
+      const haystack=normalized([r.name,category,...tags,...auto,...r.ingredients.map(i=>i.name)].join(' '));
+      const keys=this.recipeFilterKeys(r);
+      card.hidden=(this._favoritesOnly&&!r.favorite)||!(this._tagFilter||[]).every(key=>keys.has(key))||
+        !words.every(word=>haystack.includes(word));
+      if (!card.hidden) found++;
+    });
+    root.querySelector('#recipe-match-count').textContent=found?`${found} Rezepte`:'Keine passenden Rezepte';
+  },
   tagFilterOptions() {
     const counts=new Map(), labels=new Map();
     for (const r of Object.values(this.data.recipes)) {
@@ -65,7 +83,7 @@ export const recipesMethods = {
     const bubble = (action, id, label, icon) => `<button class="bubble" data-${action}="${esc(id)}" aria-label="${esc(label)}" title="${esc(label)}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></button>`;
     return `<div class="row"><h2>Unsere Rezepte</h2><div class="actions">${this.data.modules?.nutrition?'<button data-ingredients>Zutatenkatalog</button>':''}<button class="primary" data-act="new">+ Rezept</button></div></div>
       <div class="row"><label style="flex:1">Rezepte oder Zutaten suchen<input type="search" id="recipe-search" placeholder="z. B. Paprika" value="${esc(this._recipeSearch || '')}"></label>
-      <button type="button" id="favorites-only" aria-pressed="${Boolean(this._favoritesOnly)}">${this._favoritesOnly?'★ Nur Favoriten':'☆ Nur Favoriten'}</button></div>
+      <button type="button" id="favorites-only" data-favorites-only aria-pressed="${Boolean(this._favoritesOnly)}">${this._favoritesOnly?'★ Nur Favoriten':'☆ Nur Favoriten'}</button></div>
       ${(()=>{const options=this.tagFilterOptions(), active=new Set(this._tagFilter||[]);
         return options.length?`<div class="tag-filter" role="group" aria-label="Nach Kategorie oder Tag filtern">${options.map(o=>
           `<button type="button" class="${o.category?'category':''}" data-tag-filter="${esc(o.key)}" aria-pressed="${active.has(o.key)}">${esc(o.label)} <small>${o.count}</small></button>`).join('')}</div>`:'';})()}

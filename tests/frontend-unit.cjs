@@ -5,9 +5,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source=require('./card-source.cjs').cardSource();
+// Clicks go through the card's one delegated listener, as in the browser.
+function click(card,el){card.onClick({composedPath:()=>[el,card.shadowRoot]});}
 function makeCard(config={mode:'today'}) {
  let Klass;
- const tile={dataset:{todaySlot:'0'}},error={textContent:''};
+ const tile={dataset:{todaySlot:'0'},matches:selector=>selector.split(',').includes('[data-today-slot]'),
+  hasAttribute:name=>name==='data-today-slot',getAttribute:()=>'0'},error={textContent:''};
  const root={innerHTML:'',addEventListener(){},querySelectorAll(selector){return selector==='[data-today-slot]' && this.innerHTML.includes('id="today"') ? [tile] : [];},querySelector(selector){
   if(selector==='#today' && this.innerHTML.includes('id="today"'))return tile;
   if(selector==='#error')return error;
@@ -29,23 +32,23 @@ function makeCard(config={mode:'today'}) {
 
 test('recipe content is escaped and ingredients scale to planned portions',()=>{
  const {card,root,tile}=makeCard();assert(root.innerHTML.includes('Curry &lt;b&gt; &amp; &quot;'));
- tile.onclick();assert(root.innerHTML.includes('<b>250 g</b> Hähnchen'));assert(!root.innerHTML.includes('<script>'));
+ click(card,tile);assert(root.innerHTML.includes('<b>250 g</b> Hähnchen'));assert(!root.innerHTML.includes('<script>'));
 });
 test('empty day opens recipe picker, or recipes when none exist',()=>{
  const {card,root}=makeCard();card.data.plan={};card.render();
  let picked=null;card.openRecipePicker=(date,slot)=>{picked=[date,slot];};
- root.querySelector('#today').onclick();assert.deepEqual(picked,['2026-10-15',0]);
- card.data.recipes={};card.render();root.querySelector('#today').onclick();
+ click(card,root.querySelector('#today'));assert.deepEqual(picked,['2026-10-15',0]);
+ card.data.recipes={};card.render();click(card,root.querySelector('#today'));
  assert.equal(card._mode,'recipes');
 });
 test('a tile has no long press any more; a tap opens the recipe',()=>{
  const {card,tile}=makeCard();
  assert.equal(tile.onpointerdown,undefined);
- tile.onclick();assert.equal(card._mode,'detail');
+ click(card,tile);assert.equal(card._mode,'detail');
 });
 test('configured navigation uses local URL, date query and HA event',()=>{
- const {tile,location,events}=makeCard({mode:'today',detail_path:'/essensplan/rezept',week_path:'/essensplan/woche'});
- tile.onclick();assert.equal(location.url,'/essensplan/rezept?meal_date=2026-10-15&from=today');assert(events.includes('location-changed'));
+ const {card,tile,location,events}=makeCard({mode:'today',detail_path:'/essensplan/rezept',week_path:'/essensplan/woche'});
+ click(card,tile);assert.equal(location.url,'/essensplan/rezept?meal_date=2026-10-15&from=today');assert(events.includes('location-changed'));
 });
 test('dashboard tabs use their own paths without changing the current card mode',()=>{
  const {card,location,events,root}=makeCard({mode:'week',view_paths:{

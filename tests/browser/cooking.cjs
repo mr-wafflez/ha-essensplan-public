@@ -191,6 +191,15 @@ module.exports = {
  assert.match(await card.locator('dialog.cook').getAttribute('aria-label'),/Hähnchen-Curry/);
  await card.locator('dialog.cook [data-cook-close]').click();
  await card.locator('dialog.cook').waitFor({state:'detached'});
+ // A ringing timer can be switched off from the banner.
+ await page.evaluate(()=>{cooking.timers.tb={id:'tb',session_id:null,label:'Ofen',seconds:60,state:'ringing',ends_at:new Date().toISOString(),remaining:null,step:null};cookPush();});
+ await card.locator('[data-cook-banner] [data-timer="timer_cancel"]').click();
+ await card.locator('[data-cook-banner] .timer').waitFor({state:'detached'});
+ assert.equal(await page.evaluate(()=>'tb' in cooking.timers),false);
+ // "Beenden" in the banner ends the paused session without opening it.
+ await card.locator('[data-cook-banner] [data-cook-stop]').click();
+ await card.locator('[data-cook-resume]').waitFor({state:'detached'});
+ assert.equal(await page.evaluate(()=>Object.keys(cooking.sessions).length),0);
  await card.locator('[data-mode="week"]').click();
  assert.equal(await card.locator('h2').innerText(),'Wochenplan');
  assert.equal(await card.locator('nav [data-mode="week"]').getAttribute('aria-current'),'page');

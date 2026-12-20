@@ -48,7 +48,6 @@ export const cookMethods = {
       const banner = this.shadowRoot.querySelector('[data-cook-banner]');
       if (banner) banner.outerHTML = this.cookBannerHTML();
       else if (!this.shadowRoot.querySelector('dialog, form') && this.data) this.render();
-      this.bindCookBanner();
     }
     this.cookTick();
   },
@@ -113,12 +112,6 @@ export const cookMethods = {
         <button type="button" class="link" data-cook-stop="${esc(s.id)}" aria-label="Kochen von ${esc(r.name)} beenden">Beenden</button></div>`;
     };
     return `<section class="cook-banner" data-cook-banner aria-label="Gerade am Kochen">${sessions.map(row).join('')}${this.timersHTML(false)}</section>`;
-  },
-  bindCookBanner() {
-    const root = this.shadowRoot;
-    root.querySelectorAll('[data-cook-banner] [data-cook-resume]').forEach(b => b.onclick = () => this.openCookMode(b, b.dataset.cookResume));
-    root.querySelectorAll('[data-cook-banner] [data-cook-stop]').forEach(b => b.onclick = () => this.cookCall('end', {session_id: b.dataset.cookStop}).catch(() => {}));
-    root.querySelectorAll('[data-cook-banner] [data-timer]').forEach(b => b.onclick = () => this.timerAction(b));
   },
   timersHTML(controls = true) {
     const timers = Object.values(this._cook?.timers || {}).sort((a, b) => (a.state === 'ringing' ? -1 : 0) - (b.state === 'ringing' ? -1 : 0) || String(a.ends_at).localeCompare(String(b.ends_at)));
