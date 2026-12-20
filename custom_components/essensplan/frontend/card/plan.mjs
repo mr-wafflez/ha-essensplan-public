@@ -131,7 +131,7 @@ export const planMethods = {
       }
       this.planDirectly(dialog,{date:stamp,slot,recipe_id:id,servings:r.servings},r,revision);
     });
-    dialog.querySelector('[data-more-options]').onclick=()=>dialog.handOver(()=>this.openRecipeDialog(id,trigger,true));
+    dialog.querySelector('[data-more-options]').onclick=()=>dialog.handOver(()=>this.openScheduleDialog(id,trigger));
     dialog.showModal();
   },
   // Free places of the shown week from today on.
@@ -266,8 +266,8 @@ export const planMethods = {
     dialog.querySelectorAll('[data-slot-action]').forEach(button => button.onclick = () => {
       switch (button.dataset.slotAction) {
         case 'view': handOver(() => {this._recipeId = null; this.navigate('detail', date, slot);}); break;
-        case 'edit': handOver(() => this.openRecipeDialog(meal.recipe_id, trigger, true, {date, slot})); break;
-        case 'leftover': handOver(() => this.openRecipeDialog(meal.recipe_id, trigger, true, {date, slot}, true)); break;
+        case 'edit': handOver(() => this.openScheduleDialog(meal.recipe_id, trigger, {editMeal: {date, slot}})); break;
+        case 'leftover': handOver(() => this.openScheduleDialog(meal.recipe_id, trigger, {editMeal: {date, slot}, openLeftover: true})); break;
         case 'replace': handOver(() => this.openRecipePicker(date, slot, trigger, true)); break;
         case 'cooked': apply('mark_cooked', {date, slot, cooked: !meal.cooked}); break;
         case 'remove':

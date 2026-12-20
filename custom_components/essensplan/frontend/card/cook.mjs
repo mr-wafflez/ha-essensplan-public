@@ -425,7 +425,7 @@ export const cookMethods = {
         box.close(); cookDialog.close();
         const next = Object.values(this._cook?.sessions || {}).find(d => this.data.recipes[d.recipe_id]);
         if (next && !leftovers) { this.openCookMode(null, next.id); return; }
-        if (leftovers) { this._cookPrefill = Number(s.portions); this.openRecipeDialog(r.id, null, true, {date: s.date, slot: s.slot}, true); this._cookPrefill = undefined; }
+        if (leftovers) this.openScheduleDialog(r.id, null, {editMeal: {date: s.date, slot: s.slot}, openLeftover: true, cookServings: Number(s.portions)});
       } catch (err) { error.textContent = err.message || String(err); submit.disabled = false; }
     };
   }
