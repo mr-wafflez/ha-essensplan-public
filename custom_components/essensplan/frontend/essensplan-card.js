@@ -3,6 +3,7 @@ import {esc, offsetDay, monday} from './card/util.mjs';
 import {CARD_STYLES} from './card/styles.mjs';
 import {planMethods} from './card/plan.mjs';
 import {recipesMethods} from './card/recipes.mjs';
+import {editorMethods} from './card/editor.mjs';
 import {nutritionMethods} from './card/nutrition.mjs';
 import {shoppingMethods} from './card/shopping.mjs';
 import {cookMethods} from './card/cook.mjs';
@@ -363,4 +364,4 @@ window.customCards=window.customCards||[];
 if (!window.customCards.some(card=>card.type==='essensplan-card')) {
   window.customCards.push({type:'essensplan-card',name:'Essensplan',description:'Tagesgericht, Wochenplan, Rezepte und Einkaufsliste',preview:false});
 }
-Object.assign(EssensplanCard.prototype, planMethods, recipesMethods, nutritionMethods, shoppingMethods, cookMethods);
+Object.assign(EssensplanCard.prototype, planMethods, recipesMethods, editorMethods, nutritionMethods, shoppingMethods, cookMethods);
