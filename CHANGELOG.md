@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.26.1
+
+Aufräumen ohne sichtbare Änderung an Bedienung oder Daten.
+
+- **Rezeptfenster:** Rezeptdetails und das Formular zum Einplanen sind getrennte Fenster im Code; der Kochmodus startet immer mit ausdrücklich übergebenem Rezept, Portionen und (falls eingeplant) Platz statt mit zwischengespeicherten Werten.
+- **Rezepteditor und Zutatenpanel:** Der Editor liegt im eigenen Modul `card/editor.mjs`. Editor und Zutatenpanel sind in kleinere Teile zerlegt (Zutatenzeilen, Screenshot-Import, Bild, Speichern bzw. Trefferliste, Suche, Produktabruf, Barcode-Scan, Open-Food-Facts-Eintrag).
+- **Browser-Test:** `tests/frontend.cjs` führt neun unabhängige Szenarien unter `tests/browser/` aus, jedes mit frischer Seite. Einzelne Szenarien lassen sich gezielt starten, z. B. `node tests/frontend.cjs week shopping`.
+
 ## 0.26.0
 
 - **Kochmodus aus der Rezeptliste:** In den Rezeptdetails unter **Rezepte** gibt es neben **Einplanen** jetzt **👩‍🍳 Kochmodus**. Er startet mit den Grundportionen des Rezepts, auch für Rezepte, die nicht eingeplant sind. Nach dem Schließen bist du wieder in der Rezeptliste.

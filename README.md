@@ -505,7 +505,7 @@ node --check custom_components/essensplan/frontend/card/*.mjs
 
 Die Laufzeittests `tests/ha_runtime_*.py` starten die Integration in einem echten Home Assistant mit temporärem Konfigurationsordner (Frontend-Registrierung, Einkaufslisten-Abgleich, Optionen, WebSocket-Befehle). Sie brauchen Python 3.14 und `pip install homeassistant`, Aufruf z. B. mit `python tests/ha_runtime_websocket.py custom_components/essensplan`. GitHub Actions führt sie gegen die älteste unterstützte (laut `hacs.json`) und die aktuelle Home-Assistant-Version aus.
 
-Die Karte besteht aus `frontend/essensplan-card.js` (Laden, Navigation, Darstellung) und den Modulen unter `frontend/card/` (Plan, Rezepte, Nährwerte, Einkauf, Styles, Hilfsfunktionen). Es gibt keinen Build-Schritt; Home Assistant lädt die Module direkt.
+Die Karte besteht aus `frontend/essensplan-card.js` (Laden, Navigation, Darstellung) und den Modulen unter `frontend/card/` (Plan, Rezepte, Rezepteditor, Kochmodus, Nährwerte, Einkauf, Styles, Hilfsfunktionen). Es gibt keinen Build-Schritt; Home Assistant lädt die Module direkt.
 
 `tests/frontend.cjs` führt die Browser-Tests über Playwright mit simulierter HA-WebSocket-Grenze aus. Jedes Szenario unter `tests/browser/` (z. B. `week`, `shopping`, `cooking`) startet auf einer frischen Seite mit denselben Grunddaten aus `tests/browser/harness.cjs`. Ein Fehler betrifft so nur einen Bereich. Er benötigt Playwright und dessen Chromium. Im Codex-Runtime kann er `CODEX_PRIMARY_RUNTIME_NODE_MODULES` verwenden, andernfalls löst er Playwright aus lokal installierten Node-Modulen auf. Ausführen mit `node tests/frontend.cjs`, einzelne Szenarien mit z. B. `node tests/frontend.cjs week shopping`.
 
