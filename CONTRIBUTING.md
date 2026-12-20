@@ -14,7 +14,8 @@ node --check custom_components/essensplan/frontend/essensplan-card.js
 ```
 
 Für den Browser-Test Playwright und Chromium installieren, dann
-`node tests/frontend.cjs` ausführen. Der Test simuliert die
+`node tests/frontend.cjs` ausführen (einzelne Szenarien: `node tests/frontend.cjs week`).
+Die Szenarien liegen unter `tests/browser/`. Der Test simuliert die
 HA-Schnittstelle; er braucht keine produktive Instanz oder Zugangsdaten.
 
 Ändert sich eine Funktion, die Bedienung oder die Installation, gehören
