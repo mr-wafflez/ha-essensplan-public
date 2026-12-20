@@ -9,12 +9,13 @@ Sicherungen oder Dateien aus `.storage`.
 
 ```sh
 python -m unittest discover -s tests -v
-node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs
+node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs tests/cook-unit.cjs tests/plan-unit.cjs tests/ocr-unit.cjs
 node --check custom_components/essensplan/frontend/essensplan-card.js
 ```
 
 Für den Browser-Test Playwright und Chromium installieren, dann
-`node tests/frontend.cjs` ausführen. Der Test simuliert die
+`node tests/frontend.cjs` ausführen (einzelne Szenarien: `node tests/frontend.cjs week`).
+Die Szenarien liegen unter `tests/browser/`. Der Test simuliert die
 HA-Schnittstelle; er braucht keine produktive Instanz oder Zugangsdaten.
 
 Ändert sich eine Funktion, die Bedienung oder die Installation, gehören

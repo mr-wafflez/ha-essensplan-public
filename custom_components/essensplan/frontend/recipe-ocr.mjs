@@ -50,7 +50,10 @@ export async function recognizeRecipe(files, progress = () => {}, signal) {
         if (signal?.aborted) break;
         const page=extractRecipePage(data.text.slice(0,16000),section);
         section=page.section;
-        appendOverlap(result.lines,page.lines);
+        // Corrected amounts go into the draft and are always marked for checking.
+        const fixed=page.lines.map(fixLiterAmount);
+        appendOverlap(result.lines,fixed);
+        result.uncertain.push(...fixed.filter((line,i)=>line!==page.lines[i]));
         appendOverlap(result.steps,page.steps);
         const rows=(data.blocks || []).flatMap(block=>block.paragraphs.flatMap(paragraph=>paragraph.lines));
         for (const [kind, selected] of [['ingredients',page.lines],['steps',page.stepRows]]) {
@@ -156,6 +159,15 @@ export function parseIngredientLines(text) {
     // Split “1 Zwiebel & 2 Knoblauchzehen”, but keep “Salz & Pfeffer”.
     return items.every(item => item.quantity) ? items : [ingredient(line)];
   }).filter(item => item.name);
+}
+
+// OCR often reads the unit “l” as a digit or a capital I: “1 l Brühe” becomes “11 Brühe” or “1 I Brühe”,
+// “0,5 l Milch” becomes “0,51 Milch”. Only for liquids, where a count without a unit makes no sense.
+const liquid = /(?:brühe|bouillon|fond|milch|wasser|sahne|saft|wein|bier|tee|kaffee|suppe)/i;
+export function fixLiterAmount(line) {
+  const match = line.match(/^(\d(?:[.,]\d{1,2})?)(?:[1Il|]|\s+[Il|])\s+(\S.*)$/);
+  if (!match || !liquid.test(match[2]) || /^(?:l|ml|liter|g|kg|el|tl)\b/i.test(match[2])) return line;
+  return `${match[1]} l ${match[2]}`;
 }
 
 export function uncertainAmount(line) {

@@ -48,7 +48,6 @@ export const cookMethods = {
       const banner = this.shadowRoot.querySelector('[data-cook-banner]');
       if (banner) banner.outerHTML = this.cookBannerHTML();
       else if (!this.shadowRoot.querySelector('dialog, form') && this.data) this.render();
-      this.bindCookBanner();
     }
     this.cookTick();
   },
@@ -114,12 +113,6 @@ export const cookMethods = {
     };
     return `<section class="cook-banner" data-cook-banner aria-label="Gerade am Kochen">${sessions.map(row).join('')}${this.timersHTML(false)}</section>`;
   },
-  bindCookBanner() {
-    const root = this.shadowRoot;
-    root.querySelectorAll('[data-cook-banner] [data-cook-resume]').forEach(b => b.onclick = () => this.openCookMode(b, b.dataset.cookResume));
-    root.querySelectorAll('[data-cook-banner] [data-cook-stop]').forEach(b => b.onclick = () => this.cookCall('end', {session_id: b.dataset.cookStop}).catch(() => {}));
-    root.querySelectorAll('[data-cook-banner] [data-timer]').forEach(b => b.onclick = () => this.timerAction(b));
-  },
   timersHTML(controls = true) {
     const timers = Object.values(this._cook?.timers || {}).sort((a, b) => (a.state === 'ringing' ? -1 : 0) - (b.state === 'ringing' ? -1 : 0) || String(a.ends_at).localeCompare(String(b.ends_at)));
     if (!timers.length) return '';
@@ -133,16 +126,21 @@ export const cookMethods = {
     button.disabled = true;
     this.cookCall(button.dataset.timer, {timer_id: button.dataset.id}).catch(err => { this._cookError = err.message; this._cookRedraw?.(); });
   },
+  // The dish shown in the details: a planned meal (with its date and slot) or a recipe on its own.
+  cookFromDetail(trigger) {
+    const {meal, direct, r, stamp, slot} = this.detailContext();
+    if (!r) return;
+    return this.startCooking(trigger, {recipe_id: r.id, portions: this._portions, ...(!direct && meal ? {date: stamp, slot} : {})});
+  },
+  // Starts (or rejoins) the session for {recipe_id, portions, date?, slot?} in Home Assistant, then opens it.
+  async startCooking(trigger, start) {
+    let sessionId;
+    try { sessionId = await this.cookCall('start', start); }
+    catch (err) { this._error = err.message || String(err); this.render(); return; }
+    return this.openCookMode(trigger, sessionId);
+  },
+  // Opens the cooking mode of a session that Home Assistant already keeps.
   async openCookMode(trigger, sessionId) {
-    let session = this._cook?.sessions?.[sessionId];
-    if (!session) {
-      const {meal, direct, r, stamp, slot} = this.detailContext();
-      if (!r) return;
-      try {
-        sessionId = await this.cookCall('start', {recipe_id: r.id, portions: this._portions,
-          ...(!direct && meal ? {date: stamp, slot} : {})});
-      } catch (err) { this._error = err.message || String(err); this.render(); return; }
-    }
     let lock = null, editing = false;
     const SIZES = ['normal', 'gross', 'riesig'];
     let size = 0;
@@ -420,7 +418,7 @@ export const cookMethods = {
         box.close(); cookDialog.close();
         const next = Object.values(this._cook?.sessions || {}).find(d => this.data.recipes[d.recipe_id]);
         if (next && !leftovers) { this.openCookMode(null, next.id); return; }
-        if (leftovers) { this._cookPrefill = Number(s.portions); this.openRecipeDialog(r.id, null, true, {date: s.date, slot: s.slot}, true); this._cookPrefill = undefined; }
+        if (leftovers) this.openScheduleDialog(r.id, null, {editMeal: {date: s.date, slot: s.slot}, openLeftover: true, cookServings: Number(s.portions)});
       } catch (err) { error.textContent = err.message || String(err); submit.disabled = false; }
     };
   }

@@ -1,6 +1,8 @@
 /* Nutrition module: ingredient list, search and scan, amounts table. Mixed into the card class. */
 import {asset, esc, pretty, prepareRecipeImage, UNITS, unitOptions} from './util.mjs';
 
+const NUTRIENT_FIELDS=[['kcal','Energie (kcal)'],['protein','Protein (g)'],['carbs','Kohlenhydrate (g)'],['fat','Fett (g)']];
+
 export const nutritionMethods = {
   nutritionHTML(recipe, showTotal = false) {
     if (!this.data.modules?.nutrition) return '';
@@ -81,11 +83,28 @@ export const nutritionMethods = {
     return result;
   },
   // Editor for one ingredient; used by the ingredient list and the amounts table.
+  // One ingredient's panel: ignore switch, search and scan, weights, own values.
+  // The parts share the small state object `ip` and are bound one after another.
   ingredientPanel(entry, staged, suggestions, onApply, onCancel) {
     const view=this.ingredientView(entry, staged);
     const panel=document.createElement('div');
     panel.className='ing-panel';
-    const fields=[['kcal','Energie (kcal)'],['protein','Protein (g)'],['carbs','Kohlenhydrate (g)'],['fat','Fett (g)']];
+    const group=`choice-${entry.key}`;
+    panel.innerHTML=this.ingredientPanelHTML(entry, view, group);
+    // Foods (BLS) by code, products by barcode. Product values are fetched when chosen.
+    const ip={entry, view, panel, group, onApply, onCancel,
+      list:panel.querySelector('.choice-list'), feedback:panel.querySelector('[data-result]'),
+      ignore:panel.querySelector('[data-ignore]'), more:panel.querySelector('[data-more]'),
+      foods:new Map(), products:new Map(), matches:new Map(),
+      foodList:suggestions.get(entry.key) || [], productList:[], allFoods:false};
+    this.bindIngredientChoices(ip);
+    this.bindIngredientSearch(ip);
+    this.bindProductLookup(ip);
+    this.bindBarcodeScan(ip);
+    this.bindIngredientApply(ip);
+    return panel;
+  },
+  ingredientPanelHTML(entry, view, group) {
     const weightUnits=['stück','el','tl','bund','dose','prise'];
     const relevant=weightUnits.filter(unit=>entry.units.includes(unit) || (unit==='stück' && entry.units.includes('')));
     if (entry.units.some(unit=>unit==='ml' || unit==='l')) relevant.push('ml');
@@ -98,8 +117,7 @@ export const nutritionMethods = {
       const label=unit==='ml' ? 'Gramm pro ml (Dichte)' : `Gramm pro ${this.unitLabel(unit)}`;
       return `<label>${label}<input data-weight="${unit}" inputmode="decimal" value="${esc(own[unit] ?? '')}" placeholder="${esc(hint)}"></label>`;
     };
-    const group=`choice-${entry.key}`;
-    panel.innerHTML=`<label class="check-line"><input type="checkbox" data-ignore ${view.ignore?'checked':''}>
+    return `<label class="check-line"><input type="checkbox" data-ignore ${view.ignore?'checked':''}>
         Zählt nicht für Nährwerte (z. B. Gewürze, Wasser)</label>
       <div data-mapping>
         <div class="search-line"><label>Lebensmittel oder Produkt<input type="search" maxlength="100" value="${esc(entry.name)}"></label>
@@ -121,21 +139,18 @@ export const nutritionMethods = {
           <div class="search-line"><label>Barcode-Nummer (EAN)<input data-barcode inputmode="numeric" maxlength="14"></label>
             <button type="button" data-lookup>Nachschlagen</button></div>
           <label class="check-line"><input type="radio" name="${esc(group)}" value="manual"> Eigene Werte pro 100 g</label>
-          <div data-manual class="weight-grid">${fields.map(([k,l])=>`<label>${l}<input name="${k}" inputmode="decimal" value="${esc(view.nutrition?.values?.[k] ?? '')}"></label>`).join('')}</div>
+          <div data-manual class="weight-grid">${NUTRIENT_FIELDS.map(([k,l])=>`<label>${l}<input name="${k}" inputmode="decimal" value="${esc(view.nutrition?.values?.[k] ?? '')}"></label>`).join('')}</div>
         </details>
       </div>
       <p class="hint" data-panel-error role="alert"></p>
       <div class="actions"><button type="button" class="primary" data-apply>Übernehmen</button><button type="button" data-cancel>Abbrechen</button></div>`;
-    const list=panel.querySelector('.choice-list'), feedback=panel.querySelector('[data-result]');
-    const ignore=panel.querySelector('[data-ignore]'), mapping=panel.querySelector('[data-mapping]');
-    const more=panel.querySelector('[data-more]'), manualRadio=panel.querySelector('[value=manual]');
-    const search=panel.querySelector('[type=search]'), searchButton=panel.querySelector('[data-search]');
+  },
+  // The hit list: scanned products, foods, other products, "leave open". Sets ip.draw, ip.select, ip.current, ip.remember.
+  bindIngredientChoices(ip) {
+    const {view, panel, group, list, foods, products, matches}=ip;
     const radios=()=>[...panel.querySelectorAll(`input[name="${CSS.escape(group)}"]`)];
-    const current=()=>radios().find(radio=>radio.checked)?.value || '';
-    const select=value=>{const radio=radios().find(r=>r.value===value); if (radio) radio.checked=true;};
-    // Foods (BLS) by code, products by barcode. Product values are fetched when chosen.
-    const foods=new Map(), products=new Map(), matches=new Map();
-    let foodList=[], productList=[], allFoods=false;
+    const current=ip.current=()=>radios().find(radio=>radio.checked)?.value || '';
+    const select=ip.select=value=>{const radio=radios().find(r=>r.value===value); if (radio) radio.checked=true;};
     if (view.nutrition?.code) foods.set(view.nutrition.code,{code:view.nutrition.code,name:view.label||view.nutrition.code});
     if (view.nutrition?.product) {
       const saved=view.nutrition.product;
@@ -151,10 +166,10 @@ export const nutritionMethods = {
     const heading=text=>{const p=document.createElement('p');p.className='choice-heading';p.textContent=text;return p;};
     const kcal=value=>value===undefined||value===null||value===''?'':`${pretty(Math.round(Number(value)))} kcal/100 g`;
     const productMeta=p=>[p.quantity,kcal(p.kcal)].filter(Boolean).join(' · ');
-    const draw=()=>{
+    const draw=ip.draw=()=>{
       const selected=current();
-      const shownFoods=[...new Map([...foodList,...foods.values()].map(f=>[f.code,f])).values()];
-      const shownProducts=[...new Map([...[...products.values()].filter(p=>p.saved||p.scanned),...productList].map(p=>[p.barcode,p])).values()];
+      const shownFoods=[...new Map([...ip.foodList,...foods.values()].map(f=>[f.code,f])).values()];
+      const shownProducts=[...new Map([...[...products.values()].filter(p=>p.saved||p.scanned),...ip.productList].map(p=>[p.barcode,p])).values()];
       const items=[];
       if (shownProducts.some(p=>p.scanned)) {
         items.push(heading('Gescannt'));
@@ -162,14 +177,14 @@ export const nutritionMethods = {
       }
       if (shownFoods.length) items.push(heading('Lebensmittel'));
       // With products in the list, the first foods are enough; the rest is one tap away.
-      const limit=allFoods || !productList.length ? shownFoods.length : 4;
+      const limit=ip.allFoods || !ip.productList.length ? shownFoods.length : 4;
       const keep=shownFoods.filter((f,index)=>index<limit || f.code===selected);
       for (const f of keep) items.push(choice(f.code,f.name,kcal(f.kcal)));
       if (keep.length<shownFoods.length) {
         const button=document.createElement('button');
         button.type='button'; button.className='link more-foods';
         button.textContent=`${shownFoods.length-keep.length} weitere Lebensmittel anzeigen`;
-        button.onclick=()=>{allFoods=true;draw();};
+        button.onclick=()=>{ip.allFoods=true;draw();};
         items.push(button);
       }
       const rest=shownProducts.filter(p=>!p.scanned);
@@ -180,127 +195,143 @@ export const nutritionMethods = {
       select(selected);
       if (!current()) select(shownFoods[0]?.code ?? '');
     };
-    const remember=(barcode,match,extra={})=>{
+    ip.remember=(barcode,match,extra={})=>{
       matches.set(barcode,match);
       products.set(barcode,{...products.get(barcode),barcode,name:match.product.name,kcal:match.values.kcal,...extra});
-      for (const [k] of fields) panel.querySelector(`[name=${k}]`).value=match.values[k];
+      for (const [k] of NUTRIENT_FIELDS) panel.querySelector(`[name=${k}]`).value=match.values[k];
     };
-    foodList=suggestions.get(entry.key) || [];
     draw();
     select(view.nutrition?.product ? `p:${view.nutrition.product.barcode}` : view.nutrition?.code || (view.nutrition?.values ? 'manual' : current()));
-    if (view.nutrition?.values && !view.nutrition.product && !view.nutrition.code) more.open=true;
-    const display=()=>{mapping.hidden=ignore.checked;};
-    ignore.onchange=display; display();
+    if (view.nutrition?.values && !view.nutrition.product && !view.nutrition.code) ip.more.open=true;
+    const mapping=panel.querySelector('[data-mapping]');
+    const display=()=>{mapping.hidden=ip.ignore.checked;};
+    ip.ignore.onchange=display; display();
+    panel.querySelector('[value=manual]').addEventListener('change',()=>{ip.more.open=true;});
+  },
+  bindIngredientSearch(ip) {
+    const {panel, feedback}=ip;
+    const search=panel.querySelector('[type=search]'), searchButton=panel.querySelector('[data-search]');
     searchButton.onclick=async()=>{
       const query=search.value.trim();
       if (!query) {feedback.textContent='Gib ein Lebensmittel oder Produkt ein.';search.focus();return;}
       searchButton.disabled=true; feedback.textContent='Suche läuft …';
       const local=this._hass.callWS({type:'essensplan/nutrition_search',queries:[query]});
       const remote=query.length>=2 ? this._hass.callWS({type:'essensplan/product_search',query}) : Promise.resolve([]);
-      try {[foodList]=await local;}
-      catch(err) {foodList=[];}
-      productList=[]; allFoods=false; draw();
-      select(foodList[0]?.code ?? '');
+      try {[ip.foodList]=await local;}
+      catch(err) {ip.foodList=[];}
+      ip.productList=[]; ip.allFoods=false; ip.draw();
+      ip.select(ip.foodList[0]?.code ?? '');
       feedback.textContent='Produkte werden gesucht …';
-      try {productList=await remote; feedback.textContent='';}
+      try {ip.productList=await remote; feedback.textContent='';}
       catch(err) {feedback.textContent=`Produkte: ${err.message || 'Suche fehlgeschlagen.'}`;}
-      draw();
-      if (!foodList.length && !productList.length) feedback.textContent='Keine Treffer. Versuche einen anderen Begriff, scanne den Barcode oder gib eigene Werte ein.';
+      ip.draw();
+      if (!ip.foodList.length && !ip.productList.length) feedback.textContent='Keine Treffer. Versuche einen anderen Begriff, scanne den Barcode oder gib eigene Werte ein.';
       searchButton.disabled=false;
     };
     search.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();searchButton.click();}};
-    const lookup=async(barcode,extra={})=>{
+  },
+  // Product values by barcode: chosen from the search, typed in, or scanned. Sets ip.lookup.
+  bindProductLookup(ip) {
+    const {panel, feedback}=ip;
+    ip.lookup=async(barcode,extra={})=>{
       feedback.textContent='Produkt wird nachgeschlagen …';
       try {
         const match=await this._hass.callWS({type:'essensplan/barcode_lookup',barcode});
-        remember(match.product.barcode,match,extra);
-        draw(); select(`p:${match.product.barcode}`);
+        ip.remember(match.product.barcode,match,extra);
+        ip.draw(); ip.select(`p:${match.product.barcode}`);
         feedback.textContent=`${match.product.name} · Werte pro ${match.product.basis==='100ml'?'100 ml':'100 g'} bitte prüfen.`;
         return match;
       } catch(err) {
         feedback.textContent=`${err.message || 'Produktabruf fehlgeschlagen.'} Du kannst suchen oder unter „Weitere Optionen“ eigene Werte eingeben.`;
-        offerContribution(barcode);
+        this.offerContribution(ip, barcode);
         return null;
       }
     };
-    // A scanned product that Open Food Facts lacks, or lacks values for, can be added from the packaging.
-    const contributeBox=panel.querySelector('.contribute-box');
-    const offerContribution=barcode=>{
-      if (!this.data.modules?.contribute || !/^\d{8,14}$/.test(barcode || '')) return;
-      const test=this.data.modules.contribute_test_server;
-      const field=(name,label,attrs='')=>`<label>${label}<input name="off-${name}" ${attrs}></label>`;
-      contributeBox.hidden=false;
-      contributeBox.innerHTML=`<p class="hint">Fehlt das Produkt oder fehlen Nährwerte? Trage die Angaben von der Packung ein${test?' (Testserver)':''}.</p>
-        <button type="button" data-contribute-open>Bei Open Food Facts eintragen</button>
-        <div data-contribute role="group" aria-label="Bei Open Food Facts eintragen" hidden>
-          ${field('barcode','Barcode',`value="${esc(barcode)}" readonly`)}
-          ${field('name','Produktname (wie auf der Packung)','aria-required="true" maxlength="200"')}
-          <div class="weight-grid">${field('brand','Marke','maxlength="100"')}${field('quantity','Packungsgröße, z. B. 500 g','maxlength="100"')}</div>
-          <div class="weight-grid">${fields.map(([k,l])=>field(k,`${l} pro 100 g`,'aria-required="true" inputmode="decimal"')).join('')}</div>
-          <label>Foto der Nährwerttabelle (empfohlen)<input type="file" name="off-photo" accept="image/*" capture="environment"></label>
-          <label class="check-line"><input type="checkbox" name="off-consent" aria-required="true"> Ich habe die Werte von der Packung übernommen. Sie werden öffentlich bei Open Food Facts gespeichert (Daten unter ODbL, Foto unter CC BY-SA).</label>
-          <p class="hint" role="status" data-contribute-status></p>
-          <div class="actions"><button type="button" class="primary" data-contribute-send>Eintragen</button><button type="button" data-contribute-cancel>Abbrechen</button></div>
-        </div>`;
-      // A div, not a form: the panel can sit inside the amounts dialog's form, and forms cannot nest.
-      const form=contributeBox.querySelector('[data-contribute]'), status=contributeBox.querySelector('[data-contribute-status]');
-      contributeBox.querySelector('[data-contribute-open]').onclick=()=>{
-        form.hidden=false; contributeBox.querySelector('[data-contribute-open]').hidden=true;
-        form.querySelector('[name=off-name]').focus();
-      };
-      contributeBox.querySelector('[data-contribute-cancel]').onclick=()=>{contributeBox.hidden=true;};
-      const submit=form.querySelector('[data-contribute-send]');
-      submit.onclick=async()=>{
-        const value=name=>form.querySelector(`[name=off-${name}]`).value.trim();
-        if (!value('name')) { status.textContent='Bitte den Produktnamen eintragen.'; return; }
-        if (!form.querySelector('[name=off-consent]').checked) {
-          status.textContent='Bitte bestätigen, dass die Werte von der Packung stammen und öffentlich gespeichert werden.'; return;
-        }
-        const values=Object.fromEntries(fields.map(([k])=>[k,value(k).replace(',','.')]));
-        if (Object.values(values).some(v=>v==='' || !Number.isFinite(Number(v)) || Number(v)<0)) {
-          status.textContent='Bitte alle vier Werte pro 100 g als Zahl eingeben.'; return;
-        }
-        submit.disabled=true;
-        try {
-          let image;
-          const file=form.querySelector('[name=off-photo]').files[0];
-          if (file) {
-            status.textContent='Foto wird vorbereitet …';
-            // Same checks and downscaling as recipe images: JPEG, at most 1600 px.
-            const blob=await prepareRecipeImage(file, 20);
-            const bytes=new Uint8Array(await blob.arrayBuffer());
-            let binary='';
-            for (let i=0;i<bytes.length;i+=0x8000) binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
-            image=btoa(binary);
-          }
-          status.textContent='Wird bei Open Food Facts eingetragen …';
-          const match=await this._hass.callWS({type:'essensplan/product_contribute',consent:true,product:{
-            barcode:value('barcode'),name:value('name'),brand:value('brand'),quantity:value('quantity'),values,
-            ...(image?{image}:{})}});
-          remember(match.product.barcode,match,{scanned:true});
-          draw(); select(`p:${match.product.barcode}`);
-          contributeBox.hidden=true;
-          feedback.textContent=`Danke! ${match.product.name} ist bei Open Food Facts eingetragen${match.test_server?' (Testserver)':''}`+
-            (image?(match.photo?' – mit Foto.':' – das Foto konnte nicht hochgeladen werden.'):'.')+' Übernehmen nicht vergessen.';
-        } catch(err) {
-          status.textContent=err.message || 'Eintragen fehlgeschlagen.';
-        } finally { submit.disabled=false; }
-      };
-    };
     // Choosing a product from the search loads its checked values right away.
-    list.addEventListener('change',event=>{
+    ip.list.addEventListener('change',event=>{
       const value=event.target.value;
-      if (value.startsWith('p:') && !matches.has(value.slice(2))) lookup(value.slice(2));
+      if (value.startsWith('p:') && !ip.matches.has(value.slice(2))) ip.lookup(value.slice(2));
     });
+    const barcodeInput=panel.querySelector('[data-barcode]'), lookupButton=panel.querySelector('[data-lookup]');
+    lookupButton.onclick=async()=>{lookupButton.disabled=true;await ip.lookup(barcodeInput.value.trim(),{scanned:true});lookupButton.disabled=false;};
+    barcodeInput.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();lookupButton.click();}};
+  },
+  // A scanned product that Open Food Facts lacks, or lacks values for, can be added from the packaging.
+  offerContribution(ip, barcode) {
+    if (!this.data.modules?.contribute || !/^\d{8,14}$/.test(barcode || '')) return;
+    const contributeBox=ip.panel.querySelector('.contribute-box');
+    const test=this.data.modules.contribute_test_server;
+    const field=(name,label,attrs='')=>`<label>${label}<input name="off-${name}" ${attrs}></label>`;
+    contributeBox.hidden=false;
+    contributeBox.innerHTML=`<p class="hint">Fehlt das Produkt oder fehlen Nährwerte? Trage die Angaben von der Packung ein${test?' (Testserver)':''}.</p>
+      <button type="button" data-contribute-open>Bei Open Food Facts eintragen</button>
+      <div data-contribute role="group" aria-label="Bei Open Food Facts eintragen" hidden>
+        ${field('barcode','Barcode',`value="${esc(barcode)}" readonly`)}
+        ${field('name','Produktname (wie auf der Packung)','aria-required="true" maxlength="200"')}
+        <div class="weight-grid">${field('brand','Marke','maxlength="100"')}${field('quantity','Packungsgröße, z. B. 500 g','maxlength="100"')}</div>
+        <div class="weight-grid">${NUTRIENT_FIELDS.map(([k,l])=>field(k,`${l} pro 100 g`,'aria-required="true" inputmode="decimal"')).join('')}</div>
+        <label>Foto der Nährwerttabelle (empfohlen)<input type="file" name="off-photo" accept="image/*" capture="environment"></label>
+        <label class="check-line"><input type="checkbox" name="off-consent" aria-required="true"> Ich habe die Werte von der Packung übernommen. Sie werden öffentlich bei Open Food Facts gespeichert (Daten unter ODbL, Foto unter CC BY-SA).</label>
+        <p class="hint" role="status" data-contribute-status></p>
+        <div class="actions"><button type="button" class="primary" data-contribute-send>Eintragen</button><button type="button" data-contribute-cancel>Abbrechen</button></div>
+      </div>`;
+    // A div, not a form: the panel can sit inside the amounts dialog's form, and forms cannot nest.
+    const form=contributeBox.querySelector('[data-contribute]'), status=contributeBox.querySelector('[data-contribute-status]');
+    contributeBox.querySelector('[data-contribute-open]').onclick=()=>{
+      form.hidden=false; contributeBox.querySelector('[data-contribute-open]').hidden=true;
+      form.querySelector('[name=off-name]').focus();
+    };
+    contributeBox.querySelector('[data-contribute-cancel]').onclick=()=>{contributeBox.hidden=true;};
+    const submit=form.querySelector('[data-contribute-send]');
+    submit.onclick=async()=>{
+      const value=name=>form.querySelector(`[name=off-${name}]`).value.trim();
+      if (!value('name')) { status.textContent='Bitte den Produktnamen eintragen.'; return; }
+      if (!form.querySelector('[name=off-consent]').checked) {
+        status.textContent='Bitte bestätigen, dass die Werte von der Packung stammen und öffentlich gespeichert werden.'; return;
+      }
+      const values=Object.fromEntries(NUTRIENT_FIELDS.map(([k])=>[k,value(k).replace(',','.')]));
+      if (Object.values(values).some(v=>v==='' || !Number.isFinite(Number(v)) || Number(v)<0)) {
+        status.textContent='Bitte alle vier Werte pro 100 g als Zahl eingeben.'; return;
+      }
+      submit.disabled=true;
+      try {
+        let image;
+        const file=form.querySelector('[name=off-photo]').files[0];
+        if (file) {
+          status.textContent='Foto wird vorbereitet …';
+          // Same checks and downscaling as recipe images: JPEG, at most 1600 px.
+          const blob=await prepareRecipeImage(file, 20);
+          const bytes=new Uint8Array(await blob.arrayBuffer());
+          let binary='';
+          for (let i=0;i<bytes.length;i+=0x8000) binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+          image=btoa(binary);
+        }
+        status.textContent='Wird bei Open Food Facts eingetragen …';
+        const match=await this._hass.callWS({type:'essensplan/product_contribute',consent:true,product:{
+          barcode:value('barcode'),name:value('name'),brand:value('brand'),quantity:value('quantity'),values,
+          ...(image?{image}:{})}});
+        ip.remember(match.product.barcode,match,{scanned:true});
+        ip.draw(); ip.select(`p:${match.product.barcode}`);
+        contributeBox.hidden=true;
+        ip.feedback.textContent=`Danke! ${match.product.name} ist bei Open Food Facts eingetragen${match.test_server?' (Testserver)':''}`+
+          (image?(match.photo?' – mit Foto.':' – das Foto konnte nicht hochgeladen werden.'):'.')+' Übernehmen nicht vergessen.';
+      } catch(err) {
+        status.textContent=err.message || 'Eintragen fehlgeschlagen.';
+      } finally { submit.disabled=false; }
+    };
+  },
+  // Live camera first; without it (no HTTPS, permission denied) a photo of the barcode. Sets ip.stopCamera.
+  bindBarcodeScan(ip) {
+    const {panel, feedback}=ip;
     const scanner=()=>import(asset('barcode/scanner.mjs'));
     const scanBox=panel.querySelector('.scan-box'), video=scanBox.querySelector('video'), scan=panel.querySelector('[data-scan]');
     const photo=panel.querySelector('[data-photo-input]');
-    const stopCamera=()=>{this._barcodeStop?.();this._barcodeStop=null;};
+    const stopCamera=ip.stopCamera=()=>{this._barcodeStop?.();this._barcodeStop=null;};
     const found=code=>{
       if (!panel.isConnected) return;
       stopCamera();
       panel.querySelector('[data-barcode]').value=code;
-      lookup(code,{scanned:true});
+      ip.lookup(code,{scanned:true});
     };
     let usePhoto=!navigator.mediaDevices?.getUserMedia;
     const openPhoto=()=>{stopCamera();photo.click();};
@@ -344,10 +375,10 @@ export const nutritionMethods = {
       try {found(await (await scanner()).scanPhoto(image));}
       catch(err) {feedback.textContent=err.message;}
     };
-    const barcodeInput=panel.querySelector('[data-barcode]'), lookupButton=panel.querySelector('[data-lookup]');
-    lookupButton.onclick=async()=>{lookupButton.disabled=true;await lookup(barcodeInput.value.trim(),{scanned:true});lookupButton.disabled=false;};
-    barcodeInput.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();lookupButton.click();}};
-    panel.querySelector('[data-cancel]').onclick=()=>{stopCamera();onCancel();};
+  },
+  bindIngredientApply(ip) {
+    const {entry, panel}=ip;
+    panel.querySelector('[data-cancel]').onclick=()=>{ip.stopCamera();ip.onCancel();};
     panel.querySelector('[data-apply]').onclick=async()=>{
       const error=panel.querySelector('[data-panel-error]');
       error.textContent='';
@@ -358,24 +389,22 @@ export const nutritionMethods = {
         if (!(Number(value)>0)) {error.textContent=`Bitte ein Gewicht größer als 0 eingeben (${this.unitLabel(input.dataset.weight)}).`;input.focus();return;}
         weights[input.dataset.weight]=value;
       }
-      const picked=current();
+      const picked=ip.current();
       let nutrition=null, label='';
       if (picked.startsWith('p:')) {
-        const match=matches.get(picked.slice(2)) || await lookup(picked.slice(2));
+        const match=ip.matches.get(picked.slice(2)) || await ip.lookup(picked.slice(2));
         if (!match) {error.textContent='Für dieses Produkt fehlen Nährwerte. Wähle einen anderen Treffer.';return;}
         nutrition={values:match.values,product:match.product}; label=match.product.name;
       } else if (picked==='manual') {
-        const values=Object.fromEntries(fields.map(([k])=>[k,panel.querySelector(`[name=${k}]`).value.trim().replace(',','.')]));
-        if (Object.values(values).some(v=>v==='' || !Number.isFinite(Number(v)))) {error.textContent='Bitte alle vier Werte pro 100 g eingeben.';more.open=true;return;}
+        const values=Object.fromEntries(NUTRIENT_FIELDS.map(([k])=>[k,panel.querySelector(`[name=${k}]`).value.trim().replace(',','.')]));
+        if (Object.values(values).some(v=>v==='' || !Number.isFinite(Number(v)))) {error.textContent='Bitte alle vier Werte pro 100 g eingeben.';ip.more.open=true;return;}
         nutrition={values}; label='Eigene Werte';
       } else if (picked) {
-        nutrition={code:picked}; label=foods.get(picked)?.name || foodList.find(f=>f.code===picked)?.name || picked;
+        nutrition={code:picked}; label=ip.foods.get(picked)?.name || ip.foodList.find(f=>f.code===picked)?.name || picked;
       }
-      stopCamera();
-      onApply({raw:{name:entry.name,nutrition,weights,ignore:ignore.checked},label});
+      ip.stopCamera();
+      ip.onApply({raw:{name:entry.name,nutrition,weights,ignore:ip.ignore.checked},label});
     };
-    manualRadio.addEventListener('change',()=>{more.open=true;});
-    return panel;
   },
   ingredientDialog(title, trigger) {
     this._barcodeStop?.();

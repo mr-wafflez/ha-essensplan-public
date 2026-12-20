@@ -124,7 +124,9 @@ Die mitgelieferte ZXing-Bibliothek und ihre Lizenztexte liegen in
 ![Lokaler Rezeptimport aus einem Screenshot mit Prüfhinweis](docs/images/screenshot-pruefung.png)
 
 Die Abbildungen verwenden erfundene Testrezepte. `python tools/readme_screenshots.py`
-erzeugt sie mit dem aktuellen Stand neu (benötigt Node.js und Playwright mit Chromium).
+erzeugt sie mit dem aktuellen Stand neu (benötigt Node.js und Playwright mit Chromium). Die Schriften
+dafür liegen unter `tools/fonts/` (Inter und Nunito, SIL Open Font License), damit die Bilder nicht von
+den auf dem Rechner installierten Schriften abhängen; nur die Emojis kommen aus der Systemschrift.
 
 ## Rezeptkarten
 
@@ -169,6 +171,8 @@ Bei mehreren Bildern startest du die OCR mit **Screenshots lesen**.
 Die Vorschau trennt Zutaten und Zubereitung und zeigt die passenden
 Bildausschnitte. Identische Zeilen an überlappenden Seitenrändern werden
 zusammengeführt. Prüfe unsichere Mengen und Fortsetzungen im bearbeitbaren Text.
+Liest die Erkennung bei Flüssigkeiten das „l“ als Ziffer (z. B. „11 Gemüsebrühe“ statt
+„1 l Gemüsebrühe“), korrigiert die Vorschau das und markiert die Zeile mit **Bitte prüfen**.
 Überschriften wie „Zutaten“ und „Zubereitung“ und nummerierte Schritte helfen der
 Erkennung. Stark abweichende Layouts können eine manuelle Korrektur erfordern.
 
@@ -498,16 +502,16 @@ Das Layout reagiert auf schmale Displays. Ein vollständiger Wochenplan oder lan
 
 ```sh
 python -m unittest discover -s tests -v
-node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs tests/cook-unit.cjs tests/plan-unit.cjs
+node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs tests/cook-unit.cjs tests/plan-unit.cjs tests/ocr-unit.cjs
 node --check custom_components/essensplan/frontend/essensplan-card.js
 node --check custom_components/essensplan/frontend/card/*.mjs
 ```
 
 Die Laufzeittests `tests/ha_runtime_*.py` starten die Integration in einem echten Home Assistant mit temporärem Konfigurationsordner (Frontend-Registrierung, Einkaufslisten-Abgleich, Optionen, WebSocket-Befehle). Sie brauchen Python 3.14 und `pip install homeassistant`, Aufruf z. B. mit `python tests/ha_runtime_websocket.py custom_components/essensplan`. GitHub Actions führt sie gegen die älteste unterstützte (laut `hacs.json`) und die aktuelle Home-Assistant-Version aus.
 
-Die Karte besteht aus `frontend/essensplan-card.js` (Laden, Navigation, Darstellung) und den Modulen unter `frontend/card/` (Plan, Rezepte, Nährwerte, Einkauf, Styles, Hilfsfunktionen). Es gibt keinen Build-Schritt; Home Assistant lädt die Module direkt.
+Die Karte besteht aus `frontend/essensplan-card.js` (Laden, Navigation, Darstellung) und den Modulen unter `frontend/card/` (Plan, Rezepte, Rezepteditor, Kochmodus, Nährwerte, Einkauf, Styles, Hilfsfunktionen). Es gibt keinen Build-Schritt; Home Assistant lädt die Module direkt.
 
-`tests/frontend.cjs` enthält einen Browser-Smoke-Test über Playwright mit simulierter HA-WebSocket-Grenze. Er benötigt Playwright und dessen Chromium. Im Codex-Runtime kann er `CODEX_PRIMARY_RUNTIME_NODE_MODULES` verwenden, andernfalls löst er Playwright aus lokal installierten Node-Modulen auf. Ausführen mit `node tests/frontend.cjs`.
+`tests/frontend.cjs` führt die Browser-Tests über Playwright mit simulierter HA-WebSocket-Grenze aus. Jedes Szenario unter `tests/browser/` (z. B. `week`, `shopping`, `cooking`) startet auf einer frischen Seite mit denselben Grunddaten aus `tests/browser/harness.cjs`. Ein Fehler betrifft so nur einen Bereich. Er benötigt Playwright und dessen Chromium. Im Codex-Runtime kann er `CODEX_PRIMARY_RUNTIME_NODE_MODULES` verwenden, andernfalls löst er Playwright aus lokal installierten Node-Modulen auf. Ausführen mit `node tests/frontend.cjs`, einzelne Szenarien mit z. B. `node tests/frontend.cjs week shopping`.
 
 Zum Bauen des Installationsarchivs: `python tools/build_release.py`.
 
