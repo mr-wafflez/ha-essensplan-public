@@ -11,10 +11,16 @@ const [fixturePath, outDir] = process.argv.slice(2);
 const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
 const frontend = path.join(__dirname, '../custom_components/essensplan/frontend');
 // Home Assistant's default light theme, so the images look like a fresh installation.
+// Fixed fonts from tools/fonts (OFL), so the images do not change with the fonts of the machine that makes them.
+// The card's own font stacks stay untouched; the pictures only swap the system font and the rounded one.
+const fontOverride = `:host{font-family:"Readme Sans","Noto Color Emoji",sans-serif!important}
+  :host([data-design=warm]) ha-card{font-family:"Readme Rounded","Noto Color Emoji",sans-serif!important}`;
 const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-background-color:#fff;
   --secondary-background-color:#e5e5e5;--divider-color:rgba(0,0,0,.12);--primary-text-color:#212121;
   --secondary-text-color:#727272;--success-color:#43a047;--warning-color:#e65100;--error-color:#db4437}
-  body{margin:0;background:#fafafa;font-family:Roboto,"Segoe UI",sans-serif}main{max-width:720px;margin:16px auto;padding:0 12px}`;
+  body{margin:0;background:#fafafa;font-family:"Readme Sans",sans-serif}
+  @font-face{font-family:"Readme Sans";src:url(/fonts/inter.woff2) format("woff2");font-weight:100 900}
+  @font-face{font-family:"Readme Rounded";src:url(/fonts/nunito.woff2) format("woff2");font-weight:200 1000}main{max-width:720px;margin:16px auto;padding:0 12px}`;
 
 (async () => {
   const browser = await chromium.launch({headless: true, args: ['--no-sandbox'],
@@ -25,6 +31,8 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
   await page.route('http://essensplan.test/**', route => route.fulfill({contentType: 'text/html',
     body: `<!doctype html><html lang="de"><head><style>${theme}</style></head><body><main></main></body></html>`}));
   await page.route(url => url.origin !== 'http://essensplan.test', route => route.abort());
+  await page.route('http://essensplan.test/fonts/*.woff2', route =>
+    route.fulfill({path: path.join(__dirname, 'fonts', path.basename(new URL(route.request().url()).pathname)), contentType: 'font/woff2'}));
   await page.route('http://essensplan.test/essensplan_static/**', route => {
     const name = new URL(route.request().url()).pathname.replace(/^\/essensplan_static\/(?:9\.9\.9\/)?/, '');  // versioned like HA; recipe images may use the plain path
     if (!/^(essensplan-card\.js|card\/[a-z]+\.mjs|recipe-ocr\.mjs|recipe-placeholder\.svg|kitchen-background\.svg|ocr\/[a-z0-9.-]+)$/.test(name)) {
@@ -40,7 +48,8 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
   }));
   await page.addScriptTag({url: 'http://essensplan.test/essensplan_static/9.9.9/essensplan-card.js', type: 'module'});
   await page.waitForFunction(() => customElements.get('essensplan-card'));
-  await page.evaluate(fixture => {
+  await page.evaluate(() => Promise.all(['Readme Sans', 'Readme Rounded'].map(name => document.fonts.load(`16px "${name}"`))));
+  await page.evaluate(([fixture, fontOverride]) => {
     window.state = fixture.state;
     // Cooking session as Home Assistant keeps it, enough for the pictures.
     window.cooking = {sessions: {}, timers: {}, active: null};
@@ -71,11 +80,15 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
       throw new Error('Im Bildskript nicht vorgesehen');
     }};
     const card = document.createElement('essensplan-card');
+    // Adopted sheets survive the card's re-renders, unlike a <style> put into its shadow root.
+    const fonts = new CSSStyleSheet();
+    fonts.replaceSync(fontOverride);
+    card.shadowRoot.adoptedStyleSheets = [fonts];
     card.setConfig({mode: 'week'});
     document.querySelector('main').append(card);
     card.hass = hass;
     window.card = card;
-  }, fixture);
+  }, [fixture, fontOverride]);
   const card = page.locator('essensplan-card');
   const dialog = card.locator('dialog');
   const shot = async (name, locator, maxHeight, margin = 0) => {
@@ -213,7 +226,7 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
   const pageImage = async lines => ({name: 'rezept.png', mimeType: 'image/png', buffer: Buffer.from(await page.evaluate(lines => {
     const canvas = document.createElement('canvas'); canvas.width = 900; canvas.height = 80 + lines.length * 56;
     const ctx = canvas.getContext('2d'); ctx.fillStyle = 'white'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = 'black'; ctx.font = '34px Arial'; lines.forEach((line, i) => ctx.fillText(line, 40, 60 + i * 56));
+    ctx.fillStyle = 'black'; ctx.font = '34px "Readme Sans"'; lines.forEach((line, i) => ctx.fillText(line, 40, 60 + i * 56));
     return canvas.toDataURL('image/png').split(',')[1];
   }, lines), 'base64')});
   await card.locator('[data-act="new"]').click();

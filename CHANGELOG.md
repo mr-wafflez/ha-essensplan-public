@@ -6,6 +6,8 @@ Aufräumen ohne sichtbare Änderung an Bedienung oder Daten.
 
 - **Rezeptfenster:** Rezeptdetails und das Formular zum Einplanen sind getrennte Fenster im Code; der Kochmodus startet immer mit ausdrücklich übergebenem Rezept, Portionen und (falls eingeplant) Platz statt mit zwischengespeicherten Werten.
 - **Rezepteditor und Zutatenpanel:** Der Editor liegt im eigenen Modul `card/editor.mjs`. Editor und Zutatenpanel sind in kleinere Teile zerlegt (Zutatenzeilen, Screenshot-Import, Bild, Speichern bzw. Trefferliste, Suche, Produktabruf, Barcode-Scan, Open-Food-Facts-Eintrag).
+- **Klicks:** Alle Knöpfe der Ansicht (auch Heute-Kacheln, Tag-Filter, Favoriten und Koch-Banner) laufen über den einen zentralen Klick-Listener; Dialoge binden ihre Knöpfe weiterhin selbst.
+- **README-Bilder:** `tools/readme_screenshots.py` verwendet feste Schriften aus `tools/fonts/` und erzeugt damit auf jedem Rechner dieselben Bilder. Die Bilder sind neu erzeugt; die Karte erscheint darin in der runden Schrift, die sie auf Apple-Geräten zeigt.
 - **Browser-Test:** `tests/frontend.cjs` führt neun unabhängige Szenarien unter `tests/browser/` aus, jedes mit frischer Seite. Einzelne Szenarien lassen sich gezielt starten, z. B. `node tests/frontend.cjs week shopping`.
 
 ## 0.26.0

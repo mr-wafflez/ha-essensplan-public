@@ -124,7 +124,9 @@ Die mitgelieferte ZXing-Bibliothek und ihre Lizenztexte liegen in
 ![Lokaler Rezeptimport aus einem Screenshot mit Prüfhinweis](docs/images/screenshot-pruefung.png)
 
 Die Abbildungen verwenden erfundene Testrezepte. `python tools/readme_screenshots.py`
-erzeugt sie mit dem aktuellen Stand neu (benötigt Node.js und Playwright mit Chromium).
+erzeugt sie mit dem aktuellen Stand neu (benötigt Node.js und Playwright mit Chromium). Die Schriften
+dafür liegen unter `tools/fonts/` (Inter und Nunito, SIL Open Font License), damit die Bilder nicht von
+den auf dem Rechner installierten Schriften abhängen; nur die Emojis kommen aus der Systemschrift.
 
 ## Rezeptkarten
 
