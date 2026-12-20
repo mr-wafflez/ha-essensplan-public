@@ -9,7 +9,7 @@ Sicherungen oder Dateien aus `.storage`.
 
 ```sh
 python -m unittest discover -s tests -v
-node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs
+node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs tests/cook-unit.cjs tests/plan-unit.cjs tests/ocr-unit.cjs
 node --check custom_components/essensplan/frontend/essensplan-card.js
 ```
 

@@ -171,6 +171,8 @@ Bei mehreren Bildern startest du die OCR mit **Screenshots lesen**.
 Die Vorschau trennt Zutaten und Zubereitung und zeigt die passenden
 Bildausschnitte. Identische Zeilen an überlappenden Seitenrändern werden
 zusammengeführt. Prüfe unsichere Mengen und Fortsetzungen im bearbeitbaren Text.
+Liest die Erkennung bei Flüssigkeiten das „l“ als Ziffer (z. B. „11 Gemüsebrühe“ statt
+„1 l Gemüsebrühe“), korrigiert die Vorschau das und markiert die Zeile mit **Bitte prüfen**.
 Überschriften wie „Zutaten“ und „Zubereitung“ und nummerierte Schritte helfen der
 Erkennung. Stark abweichende Layouts können eine manuelle Korrektur erfordern.
 
@@ -500,7 +502,7 @@ Das Layout reagiert auf schmale Displays. Ein vollständiger Wochenplan oder lan
 
 ```sh
 python -m unittest discover -s tests -v
-node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs tests/cook-unit.cjs tests/plan-unit.cjs
+node --test tests/frontend-unit.cjs tests/image-upload-unit.cjs tests/panel-unit.cjs tests/cook-unit.cjs tests/plan-unit.cjs tests/ocr-unit.cjs
 node --check custom_components/essensplan/frontend/essensplan-card.js
 node --check custom_components/essensplan/frontend/card/*.mjs
 ```

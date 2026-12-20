@@ -96,7 +96,7 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
     await page.mouse.move(0, 0);
     await page.evaluate(() => card.shadowRoot.activeElement?.blur());
     const box = await locator.boundingBox();
-    await page.screenshot({path: path.join(outDir, name), clip: {x: box.x - margin, y: box.y - margin,
+    await page.screenshot({path: path.join(outDir, name), animations: 'disabled', clip: {x: box.x - margin, y: box.y - margin,
       width: box.width + 2 * margin, height: Math.min(box.height, maxHeight || box.height) + 2 * margin}});
     console.log(name);
   };
@@ -195,18 +195,18 @@ const theme = `:root{--primary-color:#03a9f4;--text-primary-color:#fff;--card-ba
   await cook.locator('[data-tick="1"]').check();
   await cook.locator('[data-miss="3"]').click();
   await page.waitForTimeout(300);
-  await page.screenshot({path: path.join(outDir, 'kochmodus-zutaten.png')});
+  await page.screenshot({path: path.join(outDir, 'kochmodus-zutaten.png'), animations: 'disabled'});
   console.log('kochmodus-zutaten.png');
   await cook.locator('[data-cook-step="1"]').click();
   await cook.locator('[data-cook-step="1"]').click();
   await cook.locator('[data-cook-step="1"]').click();
   await cook.locator('[data-start]').first().click();
   await page.waitForTimeout(300);
-  await page.screenshot({path: path.join(outDir, 'kochmodus-schritt.png')});
+  await page.screenshot({path: path.join(outDir, 'kochmodus-schritt.png'), animations: 'disabled'});
   console.log('kochmodus-schritt.png');
   await page.setViewportSize({width: 1180, height: 760});
   await page.waitForTimeout(300);
-  await page.screenshot({path: path.join(outDir, 'kochmodus-tablet.png')});
+  await page.screenshot({path: path.join(outDir, 'kochmodus-tablet.png'), animations: 'disabled'});
   console.log('kochmodus-tablet.png');
   await cook.locator('[data-cook-close]').click();
   await page.evaluate(() => { cooking.sessions = {}; cooking.timers = {}; card._cook = {...cooking}; card._recipeId = undefined; });

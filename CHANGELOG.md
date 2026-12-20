@@ -1,13 +1,15 @@
 # Änderungen
 
-## 0.26.1
+## 0.26.2
 
-Aufräumen ohne sichtbare Änderung an Bedienung oder Daten.
+- **Screenshot-Import, Liter:** Liest die Texterkennung bei Flüssigkeiten das „l“ als Ziffer oder großes I („11 Gemüsebrühe“, „0,51 Milch“, „1 I Fond“), macht die Vorschau daraus „1 l Gemüsebrühe“, „0,5 l Milch“ usw. und markiert die Zeile mit **Bitte prüfen**. Andere Zutaten wie „11 Eier“ bleiben unverändert.
+
+Dazu Aufräumen ohne sichtbare Änderung an Bedienung oder Daten (0.26.1 wurde nicht einzeln veröffentlicht):
 
 - **Rezeptfenster:** Rezeptdetails und das Formular zum Einplanen sind getrennte Fenster im Code; der Kochmodus startet immer mit ausdrücklich übergebenem Rezept, Portionen und (falls eingeplant) Platz statt mit zwischengespeicherten Werten.
 - **Rezepteditor und Zutatenpanel:** Der Editor liegt im eigenen Modul `card/editor.mjs`. Editor und Zutatenpanel sind in kleinere Teile zerlegt (Zutatenzeilen, Screenshot-Import, Bild, Speichern bzw. Trefferliste, Suche, Produktabruf, Barcode-Scan, Open-Food-Facts-Eintrag).
 - **Klicks:** Alle Knöpfe der Ansicht (auch Heute-Kacheln, Tag-Filter, Favoriten und Koch-Banner) laufen über den einen zentralen Klick-Listener; Dialoge binden ihre Knöpfe weiterhin selbst.
-- **README-Bilder:** `tools/readme_screenshots.py` verwendet feste Schriften aus `tools/fonts/` und erzeugt damit auf jedem Rechner dieselben Bilder. Die Bilder sind neu erzeugt; die Karte erscheint darin in der runden Schrift, die sie auf Apple-Geräten zeigt.
+- **README-Bilder:** `tools/readme_screenshots.py` verwendet feste Schriften aus `tools/fonts/` und schaltet Übergangseffekte beim Aufnehmen ab, damit die Bilder nicht von den Schriften des Rechners oder vom Zeitpunkt abhängen. Die Bilder sind neu erzeugt; die Karte erscheint darin in der runden Schrift, die sie auf Apple-Geräten zeigt.
 - **Browser-Test:** `tests/frontend.cjs` führt neun unabhängige Szenarien unter `tests/browser/` aus, jedes mit frischer Seite. Einzelne Szenarien lassen sich gezielt starten, z. B. `node tests/frontend.cjs week shopping`.
 
 ## 0.26.0
