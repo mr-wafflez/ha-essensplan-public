@@ -29,7 +29,7 @@ const CLICK_ACTIONS = {
     this.setPortions(action,this.detailContext().base); this.render();
     (this.shadowRoot.querySelector(`[data-portion="${action}"]:not([disabled])`)||this.shadowRoot.querySelector('[data-cook]'))?.focus();
   },
-  cook(el) { this.openCookMode(el); },
+  cook(el) { this.cookFromDetail(el); },
   recipe(el,id) { this.openRecipeDialog(id,el); },
   'recipe-open'(el,id) { this.openRecipeDialog(id,el); },
   'cook-today'(el,slot) { this._recipeId=null; this.navigate('detail',this.data.today,Number(slot),{cook:true}); },
@@ -189,7 +189,7 @@ class EssensplanCard extends HTMLElement {
     } else {
       this._mode = mode; this._selectedDate = stamp; this._selectedSlot = slot; this.render();
       const button = cook && this.shadowRoot.querySelector('[data-cook]:not([disabled])');
-      if (button) this.openCookMode(button);
+      if (button) this.cookFromDetail(button);
     }
   }
   // Every dialog of the card. It replaces an open dialog of the same kind, appends itself and is

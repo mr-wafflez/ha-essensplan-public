@@ -331,7 +331,7 @@ export const planMethods = {
     params.delete('cook');
     const query = params.toString();
     history.replaceState(history.state, '', location.pathname+(query?`?${query}`:'')+(location.hash||''));
-    this.openCookMode(button);
+    this.cookFromDetail(button);
   },
   setPortions(action, base) {
     const now = Number(this._portions);

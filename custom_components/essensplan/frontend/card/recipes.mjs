@@ -77,11 +77,7 @@ export const recipesMethods = {
   },
   // Cooking mode straight from the recipe list, with the recipe's own portions and no planned meal.
   cookRecipe(id, trigger) {
-    const previous=this._recipeId;
-    this._recipeId=id;
-    const started=this.openCookMode(trigger);  // reads the recipe synchronously, before its first await
-    this._recipeId=previous;
-    return started;
+    return this.startCooking(trigger, {recipe_id: id, portions: Number(this.data.recipes[id].servings)});
   },
   openRecipeDialog(id, trigger, schedule = false, editMeal, openLeftover = false) {
     const r = this.data.recipes[id];

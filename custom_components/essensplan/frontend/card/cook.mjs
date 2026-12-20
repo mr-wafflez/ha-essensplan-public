@@ -133,16 +133,21 @@ export const cookMethods = {
     button.disabled = true;
     this.cookCall(button.dataset.timer, {timer_id: button.dataset.id}).catch(err => { this._cookError = err.message; this._cookRedraw?.(); });
   },
+  // The dish shown in the details: a planned meal (with its date and slot) or a recipe on its own.
+  cookFromDetail(trigger) {
+    const {meal, direct, r, stamp, slot} = this.detailContext();
+    if (!r) return;
+    return this.startCooking(trigger, {recipe_id: r.id, portions: this._portions, ...(!direct && meal ? {date: stamp, slot} : {})});
+  },
+  // Starts (or rejoins) the session for {recipe_id, portions, date?, slot?} in Home Assistant, then opens it.
+  async startCooking(trigger, start) {
+    let sessionId;
+    try { sessionId = await this.cookCall('start', start); }
+    catch (err) { this._error = err.message || String(err); this.render(); return; }
+    return this.openCookMode(trigger, sessionId);
+  },
+  // Opens the cooking mode of a session that Home Assistant already keeps.
   async openCookMode(trigger, sessionId) {
-    let session = this._cook?.sessions?.[sessionId];
-    if (!session) {
-      const {meal, direct, r, stamp, slot} = this.detailContext();
-      if (!r) return;
-      try {
-        sessionId = await this.cookCall('start', {recipe_id: r.id, portions: this._portions,
-          ...(!direct && meal ? {date: stamp, slot} : {})});
-      } catch (err) { this._error = err.message || String(err); this.render(); return; }
-    }
     let lock = null, editing = false;
     const SIZES = ['normal', 'gross', 'riesig'];
     let size = 0;
